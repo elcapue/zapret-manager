@@ -43,6 +43,25 @@ public sealed class SpeedTestPageTests
         Assert.Equal("Тест завершён.", Get<Label>(page, "SpeedTestStatus").Text);
     }
 
+    [Fact]
+    public void LinkmeterSelectionUsesItsOwnTestAndShowsServer()
+    {
+        using var page = new SpeedTestPage(
+            (_, _) => throw new InvalidOperationException("Cloudflare should stay idle."),
+            (_, _) => Task.FromResult(new SpeedTestResult(8, 201, 102, "Сервер в Москве")));
+        var linkmeter = Get<Button>(page, "SpeedTestLinkmeter");
+        var download = Get<Label>(page, "SpeedTestDownload");
+        Click(linkmeter);
+        Click(Get<Button>(page, "SpeedTestAction"));
+
+        Assert.Equal("Сервер: Сервер в Москве", Get<Label>(page, "SpeedTestStatus").Text);
+        Assert.Equal($"{201d:F1} Мбит/с", download.Text);
+        Assert.Equal("Выбран", linkmeter.AccessibleDescription);
+
+        Click(Get<Button>(page, "SpeedTestCloudflare"));
+        Assert.Equal("—", download.Text);
+    }
+
     private static T Get<T>(Control parent, string name) where T : Control =>
         Assert.IsAssignableFrom<T>(Assert.Single(parent.Controls.Find(name, searchAllChildren: true)));
 

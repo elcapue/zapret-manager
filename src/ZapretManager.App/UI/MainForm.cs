@@ -284,7 +284,7 @@ public sealed partial class MainForm : Form
         ]);
         _settingsContent = new SettingsPage(commands);
         (_settingsPage, _settingsBack) = CreateSubpage("Settings", "Настройки", _settingsContent, 152);
-        (_speedTestPage, _speedTestBack) = CreateSubpage("SpeedTest", "Проверка скорости", new SpeedTestPage(), 195);
+        (_speedTestPage, _speedTestBack) = CreateSubpage("SpeedTest", "Проверка скорости", new SpeedTestPage(), 215);
         _activePage = _homePage;
         Controls.AddRange([_homePage, _settingsPage, _speedTestPage]);
         _updateProgress.Bounds = clearDiscordCacheButton.Bounds;
