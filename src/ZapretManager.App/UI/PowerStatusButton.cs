@@ -10,11 +10,12 @@ namespace ZapretManager.App.UI;
 /// </summary>
 public sealed class PowerStatusButton : Button
 {
-    private const int CornerRadius = 12;
-    private const int IconDiameter = 40;
-    private const int SwitchWidth = 46;
-    private const int SwitchHeight = 26;
-    private const int Inset = 14;
+    private const int CornerRadius = 14;
+    private const int IconDiameter = 46;
+    private const int SwitchWidth = 52;
+    private const int SwitchHeight = 30;
+    private const int Inset = 16;
+    private const int ExternalActionWidth = 96;
 
     private ZapretState _state = ZapretState.RuntimeMissing;
     private string _detailText = string.Empty;
@@ -80,24 +81,17 @@ public sealed class PowerStatusButton : Button
         UiDrawing.ConfigureSurfaceGraphics(e.Graphics);
 
         var isRunning = _state == ZapretState.Running;
-        var isInactive = _state is ZapretState.Stopped or ZapretState.RuntimeMissing;
         var accentColor = GetAccentColor();
-        var (backColor, borderColor) = GetSurfaceColors(isRunning);
-        UiDrawing.DrawRoundedSurface(
-            e.Graphics,
-            new RectangleF(0.5F, 0.5F, Width - 1F, Height - 1F),
-            CornerRadius,
-            backColor,
-            borderColor);
+        DrawSurface(e.Graphics, isRunning);
 
         var icon = new RectangleF(Inset, (Height - IconDiameter) / 2F, IconDiameter, IconDiameter);
-        using (var iconBack = new SolidBrush(isRunning ? UiTheme.AccentBack : UiTheme.Surface))
+        using (var iconBack = new SolidBrush(isRunning ? UiTheme.AccentBack : UiTheme.WindowBack))
         {
             e.Graphics.FillEllipse(iconBack, icon);
         }
 
-        DrawPowerGlyph(e.Graphics, isInactive ? UiTheme.MutedText : accentColor, icon);
-        DrawTexts(e.Graphics, (int)icon.Right + 12, isInactive ? UiTheme.Text : accentColor);
+        DrawPowerGlyph(e.Graphics, Enabled ? accentColor : UiTheme.DisabledText, icon);
+        DrawTexts(e.Graphics, (int)icon.Right + 14);
 
         if (_state == ZapretState.External)
         {
@@ -106,8 +100,8 @@ public sealed class PowerStatusButton : Button
                 e.Graphics,
                 "Действия ›",
                 actionFont,
-                new Rectangle(Width - Inset - 100, 0, 100, Height),
-                _isHovered ? UiTheme.Text : UiTheme.StatusNeutral,
+                new Rectangle(Width - Inset - ExternalActionWidth, 0, ExternalActionWidth, Height),
+                _isHovered ? UiTheme.Text : accentColor,
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
         }
         else if (_state != ZapretState.RuntimeMissing)
@@ -171,21 +165,44 @@ public sealed class PowerStatusButton : Button
         base.OnEnabledChanged(e);
     }
 
-    private void DrawTexts(Graphics graphics, int textLeft, Color titleColor)
+    private void DrawSurface(Graphics graphics, bool isRunning)
+    {
+        var (backColor, borderColor) = GetSurfaceColors(isRunning);
+        var bounds = UiDrawing.GetInsetBounds(this);
+        if (!isRunning || !Enabled)
+        {
+            UiDrawing.DrawRoundedSurface(graphics, bounds, CornerRadius, backColor, borderColor);
+            return;
+        }
+
+        using var path = UiDrawing.CreateRoundedPath(bounds, CornerRadius);
+        using var fill = new LinearGradientBrush(bounds, backColor, UiTheme.SurfaceRaised, LinearGradientMode.Horizontal);
+        using var border = new Pen(borderColor);
+        graphics.FillPath(fill, path);
+        graphics.DrawPath(border, path);
+    }
+
+    private void DrawTexts(Graphics graphics, int textLeft)
     {
         const TextFormatFlags flags =
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis |
             TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
-        var textWidth = Width - Inset - SwitchWidth - 12 - textLeft;
+        var trailingSpace = _state switch
+        {
+            ZapretState.External => ExternalActionWidth + 12,
+            ZapretState.RuntimeMissing => 0,
+            _ => SwitchWidth + 12
+        };
+        var textWidth = Math.Max(1, Width - Inset - trailingSpace - textLeft);
         var hasDetail = !string.IsNullOrEmpty(_detailText);
 
-        var titleFont = UiTheme.GetFont(11F, FontStyle.Bold, "Segoe UI Semibold");
+        var titleFont = UiTheme.GetFont(15F, FontStyle.Regular, "Segoe UI Semibold");
         TextRenderer.DrawText(
             graphics,
             _state.ToDisplayText(),
             titleFont,
-            new Rectangle(textLeft, hasDetail ? Height / 2 - 21 : Height / 2 - 11, textWidth, 22),
-            Enabled ? titleColor : UiTheme.DisabledText,
+            new Rectangle(textLeft, hasDetail ? Height / 2 - 24 : Height / 2 - 14, textWidth, 28),
+            Enabled ? UiTheme.Text : UiTheme.DisabledText,
             flags);
 
         if (!hasDetail)
@@ -193,12 +210,12 @@ public sealed class PowerStatusButton : Button
             return;
         }
 
-        var detailFont = UiTheme.GetFont(8.5F);
+        var detailFont = UiTheme.GetFont(9F);
         TextRenderer.DrawText(
             graphics,
             _detailText,
             detailFont,
-            new Rectangle(textLeft, Height / 2 + 2, textWidth, 18),
+            new Rectangle(textLeft, Height / 2 + 5, textWidth, 18),
             UiTheme.MutedText,
             flags);
     }
@@ -209,7 +226,7 @@ public sealed class PowerStatusButton : Button
         var trackColor = isOn ? UiTheme.Accent : UiTheme.Border;
         UiDrawing.DrawRoundedSurface(graphics, track, SwitchHeight / 2F, trackColor, trackColor);
 
-        const float knobInset = 3F;
+        const float knobInset = 4F;
         var knobSize = SwitchHeight - knobInset * 2;
         var knobX = isOn ? track.Right - knobInset - knobSize : track.X + knobInset;
         using var knob = new SolidBrush(isOn ? UiTheme.WindowBack : UiTheme.StatusNeutral);
@@ -233,7 +250,7 @@ public sealed class PowerStatusButton : Button
     {
         return _state switch
         {
-            ZapretState.Running => UiTheme.StatusRunning,
+            ZapretState.Running => UiTheme.Accent,
             ZapretState.External => UiTheme.StatusExternal,
             _ => UiTheme.StatusNeutral
         };

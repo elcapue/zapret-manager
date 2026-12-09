@@ -258,11 +258,13 @@ public sealed class MainFormTests
 
         var progress = GetAllControls(form).OfType<ScanProgressBar>().Single(bar => bar.Name == "StrategyAutoSelectionProgress");
         var strategyGroup = GetAllControls(form).OfType<Panel>().Single(panel => panel.Name == "StrategySection");
+        var resultLabel = GetAllControls(form).OfType<Label>().Single(label => label.Name == "StrategyAutoSelectionStatusLabel");
 
         Assert.True(progress.IsShown);
         Assert.Equal(2, progress.Completed);
         Assert.Equal(4, progress.Total);
         Assert.Equal(strategyGroup, progress.Parent);
+        Assert.False(IsOwnVisible(resultLabel));
     }
 
     [Fact]

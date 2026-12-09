@@ -182,35 +182,33 @@ internal sealed class ThemedIconButton : ThemedButton
 
         if (IconKind == UiIconKind.Update)
         {
-            // Стрелка «скачать» в лоток: круговая стрелка уже означает перезапуск.
-            var x = center.X;
-            var y = center.Y;
-            graphics.DrawLine(pen, x, y - 7F, x, y + 2.5F);
-            graphics.DrawLines(pen, [new PointF(x - 4F, y - 1.5F), new PointF(x, y + 2.5F), new PointF(x + 4F, y - 1.5F)]);
-            graphics.DrawLines(
-                pen,
-                [
-                    new PointF(x - 7F, y + 2.5F),
-                    new PointF(x - 7F, y + 7F),
-                    new PointF(x + 7F, y + 7F),
-                    new PointF(x + 7F, y + 2.5F)
-                ]);
+            DrawUpdateIcon(graphics, pen, center);
             return;
         }
 
-        graphics.DrawEllipse(pen, center.X - 5.2F, center.Y - 5.2F, 10.4F, 10.4F);
-        graphics.DrawEllipse(pen, center.X - 1.8F, center.Y - 1.8F, 3.6F, 3.6F);
-        for (var index = 0; index < 8; index++)
-        {
-            var angle = index * Math.PI / 4D;
-            var inner = new PointF(
-                center.X + (float)Math.Cos(angle) * 6.5F,
-                center.Y + (float)Math.Sin(angle) * 6.5F);
-            var outer = new PointF(
-                center.X + (float)Math.Cos(angle) * 8.5F,
-                center.Y + (float)Math.Sin(angle) * 8.5F);
-            graphics.DrawLine(pen, inner, outer);
-        }
+        DrawSlider(graphics, pen, center.X, center.Y - 6F, knobOffset: -3F);
+        DrawSlider(graphics, pen, center.X, center.Y, knobOffset: 3F);
+        DrawSlider(graphics, pen, center.X, center.Y + 6F, knobOffset: -1F);
+    }
+
+    private static void DrawUpdateIcon(Graphics graphics, Pen pen, PointF center)
+    {
+        var (x, y) = (center.X, center.Y);
+        var bounds = new RectangleF(x - 7.5F, y - 7.5F, 15F, 15F);
+        graphics.DrawArc(pen, bounds, 205F, 130F);
+        graphics.DrawLines(pen, [new PointF(x + 2.6F, y - 3.2F), new PointF(x + 6.8F, y - 3.2F), new PointF(x + 6.8F, y - 7.4F)]);
+        graphics.DrawArc(pen, bounds, 25F, 130F);
+        graphics.DrawLines(pen, [new PointF(x - 2.6F, y + 3.2F), new PointF(x - 6.8F, y + 3.2F), new PointF(x - 6.8F, y + 7.4F)]);
+    }
+
+    private static void DrawSlider(Graphics graphics, Pen pen, float centerX, float y, float knobOffset)
+    {
+        const float trackHalfWidth = 8F;
+        const float knobRadius = 1.8F;
+        var knobX = centerX + knobOffset;
+        graphics.DrawLine(pen, centerX - trackHalfWidth, y, knobX - knobRadius, y);
+        graphics.DrawLine(pen, knobX + knobRadius, y, centerX + trackHalfWidth, y);
+        graphics.DrawEllipse(pen, knobX - knobRadius, y - knobRadius, knobRadius * 2F, knobRadius * 2F);
     }
 }
 

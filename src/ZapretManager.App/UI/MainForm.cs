@@ -8,14 +8,25 @@ public sealed class MainForm : Form
 {
     internal const int UptimeRefreshIntervalMilliseconds = 1_000;
     private const int WindowWidth = 490;
-    private const int WindowHeight = 456;
+    private const int WindowHeight = 458;
     private const int LayoutMargin = 20;
     private const int CardWidth = WindowWidth - LayoutMargin * 2; // 450
-    private const int CardInset = 14;
-    private const int ContentWidth = CardWidth - CardInset * 2; // 422
-    private const int HeaderTop = 16;
-    private const int HeaderControlSize = 32;
-    private const int HeaderTextLeft = LayoutMargin + HeaderControlSize + 10;
+    private const int CardInset = 16;
+    private const int ContentWidth = CardWidth - CardInset * 2;
+    private const int HeaderTop = 18;
+    private const int HeaderControlSize = 38;
+    private const int HeaderGap = 8;
+    private const int HeaderTextLeft = LayoutMargin + HeaderControlSize + 12;
+    private const int ControlSectionTop = 72;
+    private const int ControlSectionHeight = 130;
+    private const int StrategySectionTop = ControlSectionTop + ControlSectionHeight + 12;
+    private const int StrategySectionHeight = 192;
+    private const int StrategyActionWidth = 136;
+    private const int StrategyActionLeft = CardWidth - CardInset - StrategyActionWidth;
+    private const int StrategyControlsTop = 34;
+    private const int StrategyControlHeight = 36;
+    private const int StrategyFeedbackTop = 82;
+    private const int StrategyResultsHeight = 62;
 
     private readonly IZapretManagerCommands _commands;
     private readonly Label _runtimeVersionLabel;
@@ -64,31 +75,32 @@ public sealed class MainForm : Form
             Name = "AppTitleLabel",
             Text = "Zapret Manager",
             AutoSize = false,
-            Location = new Point(HeaderTextLeft, HeaderTop - 2),
-            Size = new Size(200, 19),
+            Location = new Point(HeaderTextLeft, HeaderTop - 1),
+            Size = new Size(220, 22),
             TextAlign = ContentAlignment.MiddleLeft
         };
-        UiTheme.StyleLabel(titleLabel, UiTheme.Text, 10.5F);
-        titleLabel.Font = UiTheme.GetFont(10.5F, FontStyle.Regular, "Segoe UI Semibold");
+        UiTheme.StyleLabel(titleLabel, UiTheme.Text, 13F);
+        titleLabel.Font = UiTheme.GetFont(13F, FontStyle.Regular, "Segoe UI Semibold");
 
         _runtimeVersionLabel = new Label
         {
             Name = "RuntimeVersionLabel",
             AutoSize = false,
-            Location = new Point(HeaderTextLeft, HeaderTop + 17),
-            Size = new Size(200, 16),
+            Location = new Point(HeaderTextLeft, HeaderTop + 21),
+            Size = new Size(220, 17),
             TextAlign = ContentAlignment.MiddleLeft,
             AccessibleName = "Установленная версия zapret (Flowseal)"
         };
         UiTheme.StyleLabel(_runtimeVersionLabel, UiTheme.MutedText, 8.5F);
         _toolTip.SetToolTip(_runtimeVersionLabel, "Установленная версия zapret (Flowseal)");
 
-        var checkUpdatesButton = CreateIconButton(UiIconKind.Update, 398, HeaderTop, commands.CheckUpdates, "Проверить обновления");
+        var settingsLeft = WindowWidth - LayoutMargin - HeaderControlSize;
+        var checkUpdatesButton = CreateIconButton(UiIconKind.Update, settingsLeft - HeaderControlSize - HeaderGap, HeaderTop, commands.CheckUpdates, "Проверить обновления");
         checkUpdatesButton.Name = "CheckUpdatesButton";
         checkUpdatesButton.AccessibleName = "Проверить обновления";
         checkUpdatesButton.AccessibleDescription = "Проверить обновления Zapret Manager и zapret (Flowseal).";
 
-        var settingsButton = CreateIconButton(UiIconKind.Settings, 438, HeaderTop, commands.OpenSettings, "Настройки");
+        var settingsButton = CreateIconButton(UiIconKind.Settings, settingsLeft, HeaderTop, commands.OpenSettings, "Настройки");
         settingsButton.Name = "SettingsButton";
         settingsButton.AccessibleName = "Настройки";
         settingsButton.AccessibleDescription = "Открыть настройки менеджера.";
@@ -97,16 +109,16 @@ public sealed class MainForm : Form
         {
             Name = "ControlSection",
             Title = "Управление",
-            Location = new Point(LayoutMargin, 68),
-            Size = new Size(CardWidth, 118)
+            Location = new Point(LayoutMargin, ControlSectionTop),
+            Size = new Size(CardWidth, ControlSectionHeight)
         };
         UiTheme.StyleSection(controlGroup);
 
         _powerButton = new PowerStatusButton
         {
             Name = "PowerButton",
-            Location = new Point(CardInset, 34),
-            Size = new Size(ContentWidth, 68)
+            Location = new Point(CardInset, 36),
+            Size = new Size(ContentWidth, 78)
         };
         _powerButton.Click += (_, _) =>
         {
@@ -142,16 +154,16 @@ public sealed class MainForm : Form
         {
             Name = "StrategySection",
             Title = "Стратегия",
-            Location = new Point(LayoutMargin, 198),
-            Size = new Size(CardWidth, 218)
+            Location = new Point(LayoutMargin, StrategySectionTop),
+            Size = new Size(CardWidth, StrategySectionHeight)
         };
         UiTheme.StyleSection(strategyGroup);
 
         _strategyPicker = new StrategyPicker
         {
             Name = "StrategyComboBox",
-            Location = new Point(CardInset, 32),
-            Size = new Size(260, 32),
+            Location = new Point(CardInset, StrategyControlsTop),
+            Size = new Size(StrategyActionLeft - CardInset - 10, StrategyControlHeight),
             AccessibleName = "Стратегия zapret",
             AccessibleDescription = "Выбор стратегии zapret. Используйте стрелки вверх и вниз, Enter и Escape."
         };
@@ -165,12 +177,14 @@ public sealed class MainForm : Form
             _commands.SelectStrategy(strategy);
         };
 
-        _autoSelectButton = CreateButton("Автовыбор", 284, 32, commands.RunStrategyAutoSelection, width: 152);
+        _autoSelectButton = CreateButton("Автовыбор", StrategyActionLeft, StrategyControlsTop, commands.RunStrategyAutoSelection, StrategyActionWidth, UiButtonKind.Primary);
+        _autoSelectButton.Height = StrategyControlHeight;
         _autoSelectButton.Name = "AutoSelectButton";
         _toolTip.SetToolTip(_autoSelectButton, "Проверить стратегии и автоматически выбрать лучшую.");
 
         // Кнопка «Остановить» занимает место «Автовыбор» на время сканирования.
-        _cancelAutoSelectButton = CreateButton("Остановить", 284, 32, commands.CancelStrategyAutoSelection, width: 152, UiButtonKind.Danger);
+        _cancelAutoSelectButton = CreateButton("Остановить", StrategyActionLeft, StrategyControlsTop, commands.CancelStrategyAutoSelection, StrategyActionWidth, UiButtonKind.Danger);
+        _cancelAutoSelectButton.Height = StrategyControlHeight;
         _cancelAutoSelectButton.Name = "CancelAutoSelectButton";
         _cancelAutoSelectButton.Visible = false;
         _toolTip.SetToolTip(_cancelAutoSelectButton, "Остановить текущий автовыбор стратегии.");
@@ -178,7 +192,7 @@ public sealed class MainForm : Form
         _strategyProgress = new ScanProgressBar
         {
             Name = "StrategyAutoSelectionProgress",
-            Location = new Point(CardInset, 78),
+            Location = new Point(CardInset, StrategyFeedbackTop),
             Size = new Size(ContentWidth, 42),
             Visible = false
         };
@@ -203,8 +217,9 @@ public sealed class MainForm : Form
             Text = string.Empty,
             AutoSize = false,
             AutoEllipsis = true,
-            Location = new Point(CardInset, 78),
-            Size = new Size(ContentWidth, 15)
+            Location = new Point(CardInset, StrategyFeedbackTop),
+            Size = new Size(ContentWidth, 15),
+            Visible = false
         };
         UiTheme.StyleLabel(_strategyResultLabel, UiTheme.MutedText, 9F);
 
@@ -213,16 +228,16 @@ public sealed class MainForm : Form
             Name = "StrategyAutoSelectionTopLabel",
             Text = "Лучшие стратегии появятся после автовыбора.",
             AutoSize = false,
-            Location = new Point(CardInset, 78),
+            Location = new Point(CardInset, StrategyFeedbackTop),
             Size = new Size(ContentWidth, 16)
         };
-        UiTheme.StyleLabel(_strategyTopLabel, UiTheme.MutedText, 8F, FontStyle.Bold);
+        UiTheme.StyleLabel(_strategyTopLabel, UiTheme.MutedText, 8.5F);
 
         _strategyResultsList = new StrategyResultsList
         {
             Name = "StrategyAutoSelectionTopList",
-            Location = new Point(CardInset, 100),
-            Size = new Size(ContentWidth, 80),
+            Location = new Point(CardInset, StrategyFeedbackTop + 19),
+            Size = new Size(ContentWidth, StrategyResultsHeight),
             Visible = false
         };
 
@@ -238,15 +253,15 @@ public sealed class MainForm : Form
         // Кеш Discord чаще всего мешает сразу после смены стратегии, поэтому действие подписано
         // и стоит под блоком стратегии, а не безымянной иконкой в шапке.
         var clearDiscordCacheButton = CreateButton(
-            "Discord не грузится? Очистить кеш",
-            (WindowWidth - 260) / 2,
-            423,
+            "Очистить кеш Discord",
+            LayoutMargin,
+            StrategySectionTop + StrategySectionHeight + 10,
             commands.ClearDiscordCache,
-            width: 260,
-            UiButtonKind.Subtle);
+            width: CardWidth,
+            UiButtonKind.Ghost);
         clearDiscordCacheButton.Name = "ClearDiscordCacheButton";
-        clearDiscordCacheButton.Height = 26;
-        clearDiscordCacheButton.Font = UiTheme.GetFont(8.5F);
+        clearDiscordCacheButton.Height = 30;
+        clearDiscordCacheButton.Font = UiTheme.GetFont(9F);
         clearDiscordCacheButton.AccessibleName = "Очистить кеш Discord";
         clearDiscordCacheButton.AccessibleDescription = "Закрыть Discord, очистить кеш и снова запустить клиент.";
         _toolTip.SetToolTip(clearDiscordCacheButton, clearDiscordCacheButton.AccessibleDescription);
@@ -334,10 +349,11 @@ public sealed class MainForm : Form
             _strategyProgress.SetProgress(0, totalStrategies, totalStrategies > 0 ? "Готовимся проверить стратегии..." : string.Empty);
             _strategyProgress.ShowBar();
             _strategyResultLabel.Text = string.Empty;
+            _strategyResultLabel.Visible = false;
             _strategyTopLabel.Visible = false;
             _strategyResultsList.Visible = false;
             _strategyElapsedLabel.Visible = true;
-            _strategyElapsedLabel.Location = new Point(CardInset, 124);
+            _strategyElapsedLabel.Location = new Point(CardInset, StrategyFeedbackTop + _strategyProgress.Height + 4);
             _strategyElapsedLabel.Size = new Size(ContentWidth, 14);
             UpdateElapsedLabel();
             SetAutoSelectMode(false);
@@ -434,6 +450,7 @@ public sealed class MainForm : Form
     {
         var hasNotes = notes.Count > 0;
         _strategyResultLabel.Text = hasNotes ? "ⓘ " + message : message;
+        _strategyResultLabel.Visible = _strategyResultLabel.Text.Length > 0;
         _strategyResultLabel.Cursor = hasNotes ? Cursors.Help : Cursors.Default;
         _toolTip.SetToolTip(
             _strategyResultLabel,
@@ -473,24 +490,17 @@ public sealed class MainForm : Form
     private void LayoutStrategyResults(bool showCompletionDetails)
     {
         _strategyProgress.HideBar();
-        _strategyResultsList.BringToFront();
-        if (showCompletionDetails)
-        {
-            _strategyResultLabel.Location = new Point(CardInset, 78);
-            _strategyResultLabel.Size = new Size(ContentWidth - 110, 15);
-            _strategyElapsedLabel.Location = new Point(334, 79);
-            _strategyElapsedLabel.Size = new Size(102, 14);
-            _strategyTopLabel.Location = new Point(CardInset, 100);
-            _strategyResultsList.Location = new Point(CardInset, 122);
-            return;
-        }
+        const int elapsedWidth = 96;
+        _strategyResultLabel.Width = showCompletionDetails ? ContentWidth - elapsedWidth - 8 : ContentWidth;
+        _strategyElapsedLabel.Location = new Point(CardWidth - CardInset - elapsedWidth, StrategyFeedbackTop);
+        _strategyElapsedLabel.Width = elapsedWidth;
 
-        _strategyResultLabel.Location = new Point(CardInset, 78);
-        _strategyResultLabel.Size = new Size(ContentWidth, 15);
-        _strategyElapsedLabel.Location = new Point(CardInset, 124);
-        _strategyElapsedLabel.Size = new Size(ContentWidth, 14);
-        _strategyTopLabel.Location = new Point(CardInset, 78);
-        _strategyResultsList.Location = new Point(CardInset, 100);
+        var hasRows = _strategyResultsList.Rows.Count > 0;
+        var headingTop = StrategyFeedbackTop + (showCompletionDetails ? 19 : 0);
+        _strategyTopLabel.TextAlign = hasRows ? ContentAlignment.MiddleLeft : ContentAlignment.MiddleCenter;
+        _strategyTopLabel.SetBounds(CardInset, headingTop, ContentWidth,
+            hasRows ? 16 : StrategySectionHeight - headingTop - CardInset);
+        _strategyResultsList.Location = new Point(CardInset, headingTop + 16);
     }
 
     private Button CreateIconButton(UiIconKind iconKind, int x, int y, Action onClick, string tooltip)
@@ -499,7 +509,7 @@ public sealed class MainForm : Form
         {
             IconKind = iconKind,
             Location = new Point(x, y),
-            Size = new Size(32, 32),
+            Size = new Size(HeaderControlSize, HeaderControlSize),
             Cursor = Cursors.Hand
         };
         UiTheme.StyleButton(button, UiButtonKind.Ghost);

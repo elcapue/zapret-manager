@@ -20,27 +20,27 @@ public static class UiTheme
     public const int DialogButtonHeight = 34;
     public const int DialogButtonGap = 10;
 
-    public static readonly Color WindowBack = Color.FromArgb(10, 10, 10);
-    public static readonly Color Surface = Color.FromArgb(17, 17, 17);
-    public static readonly Color SurfaceRaised = Color.FromArgb(22, 22, 22);
-    public static readonly Color SurfaceHovered = Color.FromArgb(32, 32, 32);
-    public static readonly Color SurfacePressed = Color.FromArgb(13, 13, 13);
-    public static readonly Color Border = Color.FromArgb(48, 48, 48);
-    public static readonly Color BorderHovered = Color.FromArgb(70, 70, 70);
-    public static readonly Color Text = Color.FromArgb(230, 231, 230);
-    public static readonly Color MutedText = Color.FromArgb(123, 118, 123);
-    public static readonly Color DisabledText = Color.FromArgb(111, 111, 111);
+    public static readonly Color WindowBack = Color.FromArgb(15, 17, 23);
+    public static readonly Color Surface = Color.FromArgb(22, 25, 34);
+    public static readonly Color SurfaceRaised = Color.FromArgb(30, 34, 45);
+    public static readonly Color SurfaceHovered = Color.FromArgb(40, 45, 59);
+    public static readonly Color SurfacePressed = Color.FromArgb(19, 22, 30);
+    public static readonly Color Border = Color.FromArgb(52, 59, 74);
+    public static readonly Color BorderHovered = Color.FromArgb(83, 94, 117);
+    public static readonly Color Text = Color.FromArgb(239, 242, 249);
+    public static readonly Color MutedText = Color.FromArgb(166, 176, 195);
+    public static readonly Color DisabledText = Color.FromArgb(124, 133, 152);
     public static readonly Color ScrollTrack = Color.FromArgb(31, 31, 31);
     public static readonly Color ScrollThumb = Color.FromArgb(95, 95, 95);
-    public static readonly Color Accent = Color.FromArgb(124, 255, 74);
-    public static readonly Color AccentBack = Color.FromArgb(29, 52, 20);
-    public static readonly Color AccentPressed = Color.FromArgb(83, 216, 43);
+    public static readonly Color Accent = Color.FromArgb(124, 231, 179);
+    public static readonly Color AccentBack = Color.FromArgb(25, 60, 53);
+    public static readonly Color AccentPressed = Color.FromArgb(96, 199, 150);
     public static readonly Color Danger = Color.FromArgb(255, 70, 85);
     public static readonly Color DangerPressed = Color.FromArgb(217, 47, 61);
-    public static readonly Color StatusRunning = Accent;
-    public static readonly Color StatusRunningBack = Color.FromArgb(20, 34, 16);
-    public static readonly Color StatusRunningBackHovered = Color.FromArgb(26, 44, 20);
-    public static readonly Color StatusRunningBorder = Color.FromArgb(52, 96, 36);
+    public static readonly Color StatusRunning = Color.FromArgb(124, 255, 74);
+    public static readonly Color StatusRunningBack = Color.FromArgb(25, 54, 47);
+    public static readonly Color StatusRunningBackHovered = Color.FromArgb(31, 69, 59);
+    public static readonly Color StatusRunningBorder = Color.FromArgb(66, 114, 94);
     public static readonly Color StatusExternal = Color.FromArgb(255, 196, 70);
     public static readonly Color StatusNeutral = Color.FromArgb(198, 198, 198);
 
@@ -146,7 +146,7 @@ public static class UiTheme
         button.FlatAppearance.BorderColor = borderColor;
         button.FlatAppearance.MouseOverBackColor = kind switch
         {
-            UiButtonKind.Primary => Color.FromArgb(39, 65, 28),
+            UiButtonKind.Primary => Color.FromArgb(32, 75, 65),
             UiButtonKind.Danger => Color.FromArgb(67, 29, 35),
             _ => SurfaceHovered
         };
@@ -184,9 +184,9 @@ public static class UiTheme
 
         return kind switch
         {
-            UiButtonKind.Primary when isPressed => (Color.FromArgb(24, 43, 17), AccentPressed, Text),
-            UiButtonKind.Primary when isHovered => (Color.FromArgb(39, 65, 28), Accent, Text),
-            UiButtonKind.Primary => (AccentBack, Accent, Text),
+            UiButtonKind.Primary when isPressed => (SurfacePressed, AccentPressed, Text),
+            UiButtonKind.Primary when isHovered => (Color.FromArgb(32, 75, 65), Accent, Text),
+            UiButtonKind.Primary => (AccentBack, StatusRunningBorder, Text),
             UiButtonKind.Danger when isPressed => (Color.FromArgb(48, 20, 25), DangerPressed, Text),
             UiButtonKind.Danger when isHovered => (Color.FromArgb(67, 29, 35), Danger, Text),
             UiButtonKind.Danger => (Color.FromArgb(55, 24, 29), Danger, Text),
