@@ -38,16 +38,25 @@ public sealed class ManagerUpdateServiceTests
         Assert.False(ManagerUpdateService.Evaluate(release, "0.1.0").IsAvailable);
     }
 
-    [Fact]
-    public async Task DownloadAsync_WhenDigestMatches_SavesFile()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DownloadAsync_WhenDigestMatches_SavesFileAndReportsProgress(bool knownLength)
     {
         var bytes = "new manager"u8.ToArray();
         var directory = Directory.CreateTempSubdirectory("zapret-manager-update-").FullName;
-        var service = new ManagerUpdateService(new HttpClient(new BytesHandler(bytes)));
+        using var client = new HttpClient(new BytesHandler(bytes, knownLength));
+        var service = new ManagerUpdateService(client);
+        var progress = new RecordedProgress();
 
-        var path = await service.DownloadAsync(Asset("ZapretManager-0.2.0-win-x64.exe", Sha256(bytes)), directory, CancellationToken.None);
+        var path = await service.DownloadAsync(Asset("ZapretManager-0.2.0-win-x64.exe", Sha256(bytes)),
+            directory, CancellationToken.None, progress);
 
         Assert.Equal(bytes, File.ReadAllBytes(path));
+        Assert.Equal(UpdatePreparationStage.Downloading, progress.Values[0].Stage);
+        Assert.Equal(new UpdatePreparationProgress(UpdatePreparationStage.Downloading, bytes.Length,
+            knownLength ? bytes.Length : null), progress.Values[^2]);
+        Assert.Equal(UpdatePreparationStage.Verifying, progress.Values[^1].Stage);
     }
 
     [Theory]
@@ -79,11 +88,29 @@ public sealed class ManagerUpdateServiceTests
         return "sha256:" + Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
     }
 
-    private sealed class BytesHandler(byte[] bytes) : HttpMessageHandler
+    private sealed class RecordedProgress : IProgress<UpdatePreparationProgress>
+    {
+        public List<UpdatePreparationProgress> Values { get; } = [];
+        public void Report(UpdatePreparationProgress value) => Values.Add(value);
+    }
+
+    private sealed class UnknownLengthContent(byte[] bytes) : ByteArrayContent(bytes)
+    {
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+    }
+
+    private sealed class BytesHandler(byte[] bytes, bool knownLength = true) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) });
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = knownLength ? new ByteArrayContent(bytes) : new UnknownLengthContent(bytes)
+            });
         }
     }
 }

@@ -14,16 +14,19 @@ public sealed partial class TrayApplicationContext
         Offered
     }
 
-    private async Task<ManagerUpdateOutcome> CheckManagerUpdateAsync(HttpClient httpClient, bool isAutomaticStartupCheck)
+    private async Task<ManagerUpdateOutcome> CheckManagerUpdateAsync(
+        HttpClient httpClient, bool isAutomaticStartupCheck, CancellationToken cancellationToken)
     {
         var service = new ManagerUpdateService(httpClient);
         ManagerUpdateCheck check;
         try
         {
-            check = await service.CheckAsync(CancellationToken.None);
+            check = await service.CheckAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
         }
         catch (Exception ex)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             _logger.Error("Manager update check failed.", ex);
             return ManagerUpdateOutcome.Unknown;
         }
@@ -45,77 +48,44 @@ public sealed partial class TrayApplicationContext
         var confirmation = ThemedMessageBox.ShowAction(
             "Доступна новая версия Zapret Manager.\n\n" +
             $"Текущая версия: {check.CurrentVersion}\nНовая версия: {check.LatestVersion}\n\n" +
-            "zapret продолжит работать во время обновления.",
+            "Менеджер сам перезапустится. zapret продолжит работать.",
             "Zapret Manager",
             "Обновить",
             "Позже",
             MessageBoxIcon.Question);
         if (confirmation == DialogResult.Yes)
         {
-            await InstallManagerUpdateAsync(service, check);
+            await InstallManagerUpdateAsync(service, check, cancellationToken);
         }
 
         return ManagerUpdateOutcome.Offered;
     }
 
-    private async Task InstallManagerUpdateAsync(ManagerUpdateService service, ManagerUpdateCheck check)
+    private async Task InstallManagerUpdateAsync(
+        ManagerUpdateService service, ManagerUpdateCheck check, CancellationToken cancellationToken)
     {
-        // Скачивание идёт без gate: оно длительное и не должно блокировать действия с zapret и выход.
-        // Gate нужен только на короткую подмену exe.
-        string downloaded;
+        string? downloaded = null;
         try
         {
-            downloaded = await service.DownloadAsync(check.Asset!, _runtimeLayout.TempDirectory, CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            _logger.Error("Manager update download failed.", ex);
-            ThemedMessageBox.Show(
-                $"Не удалось обновить Zapret Manager.\n\n{ex.Message}",
-                "Zapret Manager",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Warning);
-            return;
-        }
-
-        if (!await _zapretActionGate.WaitAsync(0))
-        {
-            File.Delete(downloaded);
-            _notifications.ShowInformation("Сейчас выполняется действие с zapret. Обновите менеджер чуть позже.");
-            return;
-        }
-
-        var releaseGate = true;
-        try
-        {
-            var executablePath = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, InstallPaths.ExecutableName);
-            string? previous;
-            try
+            downloaded = await service.DownloadAsync(check.Asset!, _runtimeLayout.TempDirectory, cancellationToken,
+                CreatePreparationProgress("Zapret Manager", cancellationToken));
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_exitInProgress)
             {
-                previous = ExecutableReplacer.Replace(downloaded, executablePath);
-            }
-            finally
-            {
-                File.Delete(downloaded);
-            }
-
-            if (!TryStartUpdatedInstance(executablePath))
-            {
-                ExecutableReplacer.RollBack(executablePath, previous);
-                ThemedMessageBox.Show(
-                    "Не удалось запустить новую версию Zapret Manager, оставлена текущая.",
-                    "Zapret Manager",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
                 return;
             }
 
-            _logger.Info($"Manager updated to {check.LatestVersion}, handing over to the new instance.");
-            releaseGate = false;
-            ExitForManagerUpdate();
+            if (!await _zapretActionGate.WaitAsync(0))
+            {
+                _notifications.ShowInformation("Сейчас выполняется действие с zapret. Обновите менеджер чуть позже.");
+                return;
+            }
+
+            ApplyManagerUpdate(downloaded, check.LatestVersion);
         }
         catch (Exception ex)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             _logger.Error("Manager update install failed.", ex);
             ThemedMessageBox.Show(
                 $"Не удалось обновить Zapret Manager.\n\n{ex.Message}",
@@ -125,11 +95,55 @@ public sealed partial class TrayApplicationContext
         }
         finally
         {
-            if (releaseGate)
+            if (downloaded is not null)
             {
-                _zapretActionGate.Release();
+                UpdateAssetDownload.TryDelete(downloaded);
             }
         }
+    }
+
+    private void ApplyManagerUpdate(string downloaded, string targetVersion)
+    {
+        var receipt = new ManagerUpdateReceipt(_runtimeLayout, _logger);
+        var started = false;
+        try
+        {
+            var executablePath = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, InstallPaths.ExecutableName);
+            _mainForm.SetUpdateProgress("Устанавливаем Zapret Manager…");
+            _mainForm.Update();
+            receipt.Begin(targetVersion);
+            var previous = ExecutableReplacer.Replace(downloaded, executablePath);
+
+            _mainForm.SetUpdateProgress("Перезапускаем Zapret Manager…");
+            _mainForm.Update();
+            started = TryStartUpdatedInstance(executablePath);
+            if (!started)
+            {
+                ExecutableReplacer.RollBack(executablePath, previous);
+                throw new InvalidOperationException("Не удалось запустить новую версию. Восстановлена текущая версия.");
+            }
+
+            _logger.Info($"Manager update {targetVersion}: waiting for the new instance to finish starting.");
+            ExitForManagerUpdate();
+        }
+        finally
+        {
+            if (!started)
+            {
+                receipt.Clear();
+            }
+
+            _zapretActionGate.Release();
+        }
+    }
+
+    internal void NotifyManagerUpdateResult(string targetVersion, string runningVersion, bool installed)
+    {
+        var message = installed
+            ? $"Zapret Manager обновлён до версии {runningVersion}."
+            : $"Не удалось подтвердить обновление Zapret Manager до {targetVersion}. Запущена версия {runningVersion}.";
+        _logger.Info(message);
+        _notifications.ShowInformation(message);
     }
 
     /// <summary>
@@ -149,7 +163,7 @@ public sealed partial class TrayApplicationContext
             using var process = Process.Start(startInfo);
             return process is not null;
         }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException)
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
         {
             _logger.Error("Updated instance failed to start.", ex);
             return false;

@@ -32,6 +32,9 @@ public sealed partial class MainForm : Form
     private readonly Label _runtimeVersionLabel;
     private readonly PowerStatusButton _powerButton;
     private readonly Button _restartButton;
+    private readonly Button _checkUpdatesButton;
+    private readonly Button _clearDiscordCacheButton;
+    private readonly UpdateProgressStrip _updateProgress = new();
     private readonly StrategyPicker _strategyPicker;
     private readonly Button _autoSelectButton;
     private readonly Button _cancelAutoSelectButton;
@@ -99,6 +102,7 @@ public sealed partial class MainForm : Form
         checkUpdatesButton.Name = "CheckUpdatesButton";
         checkUpdatesButton.AccessibleName = "Проверить обновления";
         checkUpdatesButton.AccessibleDescription = "Проверить обновления Zapret Manager и zapret (Flowseal).";
+        _checkUpdatesButton = checkUpdatesButton;
 
         var settingsButton = CreateIconButton(UiIconKind.Settings, settingsLeft, HeaderTop, commands.OpenSettings, "Настройки");
         settingsButton.Name = "SettingsButton";
@@ -270,6 +274,7 @@ public sealed partial class MainForm : Form
         clearDiscordCacheButton.AccessibleName = "Очистить кеш Discord";
         clearDiscordCacheButton.AccessibleDescription = "Закрыть Discord, очистить кеш и снова запустить клиент.";
         _toolTip.SetToolTip(clearDiscordCacheButton, clearDiscordCacheButton.AccessibleDescription);
+        _clearDiscordCacheButton = clearDiscordCacheButton;
 
         _settingsButton = settingsButton;
         _speedTestButton = speedTestButton;
@@ -282,6 +287,10 @@ public sealed partial class MainForm : Form
         (_speedTestPage, _speedTestBack) = CreateSubpage("SpeedTest", "Проверка скорости", new SpeedTestPage(), 195);
         _activePage = _homePage;
         Controls.AddRange([_homePage, _settingsPage, _speedTestPage]);
+        _updateProgress.Bounds = clearDiscordCacheButton.Bounds;
+        _updateProgress.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
+        Controls.Add(_updateProgress);
+        _updateProgress.BringToFront();
 
         RefreshState();
         _uptimeRefreshTimer.Tick += (_, _) =>
@@ -295,6 +304,20 @@ public sealed partial class MainForm : Form
     }
 
     private bool _isAutoSelectMode = true;
+
+    internal void SetUpdateProgress(string status, int? percent = null)
+    {
+        _checkUpdatesButton.Enabled = false;
+        _clearDiscordCacheButton.Hide();
+        _updateProgress.ShowProgress(status, percent);
+    }
+
+    internal void ClearUpdateProgress()
+    {
+        _updateProgress.Hide();
+        _clearDiscordCacheButton.Show();
+        _checkUpdatesButton.Enabled = true;
+    }
 
     /// <summary>Для тестов: виден ли сейчас «Автовыбор» (иначе — «Остановить»).</summary>
     internal bool IsAutoSelectMode => _isAutoSelectMode;

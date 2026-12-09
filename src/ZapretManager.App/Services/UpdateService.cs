@@ -40,7 +40,8 @@ public sealed class UpdateService
 
     public async Task<UpdatePrepareResult> PrepareUpdateAsync(
         GitHubReleaseInfo release,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IProgress<UpdatePreparationProgress>? progress = null)
     {
         if (release.ZipAsset is null)
         {
@@ -56,11 +57,12 @@ public sealed class UpdateService
             _layout.EnsureDirectories();
             workDirectory = Path.Combine(_layout.TempDirectory, "update-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(workDirectory);
-            var zipPath = Path.Combine(workDirectory, release.ZipAsset.Name);
-            var zipBytes = await _httpClient.GetByteArrayAsync(release.ZipAsset.DownloadUrl, cancellationToken).ConfigureAwait(false);
-            await File.WriteAllBytesAsync(zipPath, zipBytes, cancellationToken).ConfigureAwait(false);
+            var zipPath = Path.Combine(workDirectory, "release.zip");
+            await UpdateAssetDownload.SaveAsync(_httpClient, release.ZipAsset.DownloadUrl, zipPath, progress, cancellationToken)
+                .ConfigureAwait(false);
 
-            if (!ReleaseDigest.Matches(zipBytes, release.ZipAsset.Digest))
+            progress?.Report(new(UpdatePreparationStage.Verifying));
+            if (!await ReleaseDigest.MatchesFileAsync(zipPath, release.ZipAsset.Digest, cancellationToken).ConfigureAwait(false))
             {
                 return new UpdatePrepareResult(
                     UpdateApplyStatus.HashMismatch,
@@ -68,6 +70,8 @@ public sealed class UpdateService
                     null);
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
+            progress?.Report(new(UpdatePreparationStage.Extracting));
             var extractDirectory = Path.Combine(workDirectory, "package");
             Directory.CreateDirectory(extractDirectory);
             ZipFile.ExtractToDirectory(zipPath, extractDirectory);

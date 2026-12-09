@@ -92,8 +92,9 @@ static class Program
             return;
         }
 
-        // Прошлая версия, оставшаяся после самообновления, больше не запущена.
-        ExecutableReplacer.DeleteLeftover(executablePath);
+        var updateReceipt = new ManagerUpdateReceipt(runtimeLayout, logger);
+        var targetVersion = updateReceipt.ReadTarget();
+        var restartingAfterUpdate = isElevationHandoff && targetVersion is not null;
         if (installPaths.IsInstalledCopy(executablePath))
         {
             RefreshInstallRegistration(installPaths, logger);
@@ -102,7 +103,7 @@ static class Program
         var configService = new ConfigService(runtimeLayout.ConfigPath);
         var bootstrapResult = new AppBootstrapper(configService, runtimeLayout).Initialize();
         var bootstrapService = new RuntimeBootstrapService(runtimeLayout);
-        if (bootstrapService.ShouldOfferBootstrap() && !launchOptions.IsAutostart)
+        if (!restartingAfterUpdate && !launchOptions.IsAutostart && bootstrapService.ShouldOfferBootstrap())
         {
             using var bootstrapForm = new RuntimeBootstrapForm(
                 bootstrapService,
@@ -137,7 +138,27 @@ static class Program
             }
         }
 
-        Application.Run(new TrayApplicationContext(singleInstance, services, launchOptions.IsAutostart));
+        var context = new TrayApplicationContext(singleInstance, services, launchOptions.IsAutostart, restartingAfterUpdate);
+        Application.Idle += OnReady;
+        Application.Run(context);
+        Application.Idle -= OnReady;
+
+        void OnReady(object? sender, EventArgs e)
+        {
+            Application.Idle -= OnReady;
+            var runningVersion = ManagerUpdateService.CurrentVersion;
+            var installed = targetVersion is not null && ManagerUpdateReceipt.IsTargetVersion(targetVersion, runningVersion);
+            if (targetVersion is null || installed)
+            {
+                ExecutableReplacer.DeleteLeftover(executablePath);
+            }
+
+            if (targetVersion is not null)
+            {
+                updateReceipt.Clear();
+                context.NotifyManagerUpdateResult(targetVersion, runningVersion, installed);
+            }
+        }
     }
 
     /// <summary>Версия в «Приложениях» меняется после самообновления; заодно запись восстанавливается, если её удалили.</summary>

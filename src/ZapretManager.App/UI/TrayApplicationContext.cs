@@ -30,7 +30,8 @@ public sealed partial class TrayApplicationContext : ApplicationContext, IZapret
     private readonly SingleInstanceService _singleInstance;
     private System.Windows.Forms.Timer? _autostartTimer;
 
-    public TrayApplicationContext(SingleInstanceService singleInstance, AppServices services, bool startHidden = false)
+    public TrayApplicationContext(
+        SingleInstanceService singleInstance, AppServices services, bool startHidden = false, bool restartingAfterUpdate = false)
     {
         _singleInstance = singleInstance;
         _configService = services.ConfigService;
@@ -75,12 +76,16 @@ public sealed partial class TrayApplicationContext : ApplicationContext, IZapret
         {
             ScheduleAutostartStrategy();
         }
+        else if (restartingAfterUpdate)
+        {
+            ShowWindow();
+        }
         else
         {
             ShowMainWindow();
         }
 
-        if (_config.CheckForUpdatesOnStartup)
+        if (_config.CheckForUpdatesOnStartup && !restartingAfterUpdate)
         {
             // При входе в Windows сеть поднимается не сразу, а GitHub может открываться только с zapret —
             // поэтому в фоновом режиме проверяем после автозапуска стратегии.
@@ -455,6 +460,7 @@ public sealed partial class TrayApplicationContext : ApplicationContext, IZapret
     private void CompleteExit()
     {
         _isExiting = true;
+        _updateCancellation?.Cancel();
         StopStatusMonitoring();
         _notifications.Dispose();
         _mainForm.Close();

@@ -44,22 +44,36 @@ public sealed class ManagerUpdateService
     {
         var latestVersion = release.TagName.Trim().TrimStart('v', 'V');
         var asset = release.Assets.FirstOrDefault(candidate => AssetNamePattern.IsMatch(candidate.Name));
-        var isAvailable = asset is not null && UpdateCheckService.IsNewer(latestVersion, currentVersion);
+        var isAvailable = asset is not null
+            && Version.TryParse(latestVersion, out _)
+            && UpdateCheckService.IsNewer(latestVersion, currentVersion);
         return new ManagerUpdateCheck(isAvailable, currentVersion, latestVersion, asset);
     }
 
     /// <summary>Скачивает новый exe во временную папку. Без совпадающего SHA-256 файл не сохраняется.</summary>
-    public async Task<string> DownloadAsync(ReleaseAssetInfo asset, string temporaryDirectory, CancellationToken cancellationToken)
+    public async Task<string> DownloadAsync(
+        ReleaseAssetInfo asset, string temporaryDirectory, CancellationToken cancellationToken,
+        IProgress<UpdatePreparationProgress>? progress = null)
     {
-        var bytes = await _httpClient.GetByteArrayAsync(asset.DownloadUrl, cancellationToken).ConfigureAwait(false);
-        if (!ReleaseDigest.Matches(bytes, asset.Digest, required: true))
-        {
-            throw new InvalidDataException("Контрольная сумма скачанного файла не совпала с релизом — обновление отменено.");
-        }
-
         Directory.CreateDirectory(temporaryDirectory);
         var path = Path.Combine(temporaryDirectory, "zapret-manager-update-" + Guid.NewGuid().ToString("N") + ".exe");
-        await File.WriteAllBytesAsync(path, bytes, cancellationToken).ConfigureAwait(false);
-        return path;
+        try
+        {
+            await UpdateAssetDownload.SaveAsync(_httpClient, asset.DownloadUrl, path, progress, cancellationToken)
+                .ConfigureAwait(false);
+            progress?.Report(new(UpdatePreparationStage.Verifying));
+            if (!await ReleaseDigest.MatchesFileAsync(path, asset.Digest, cancellationToken, required: true)
+                    .ConfigureAwait(false))
+            {
+                throw new InvalidDataException("Контрольная сумма скачанного файла не совпала с релизом — обновление отменено.");
+            }
+
+            return path;
+        }
+        catch
+        {
+            UpdateAssetDownload.TryDelete(path);
+            throw;
+        }
     }
 }

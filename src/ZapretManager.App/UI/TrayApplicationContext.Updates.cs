@@ -6,6 +6,8 @@ namespace ZapretManager.App.UI;
 public sealed partial class TrayApplicationContext
 {
     private static readonly TimeSpan AutostartUpdateCheckDelay = TimeSpan.FromMinutes(1);
+    private CancellationTokenSource? _updateCancellation;
+    private bool _manualUpdate;
 
     private async void ScheduleAutomaticUpdateCheck(TimeSpan delay)
     {
@@ -29,8 +31,61 @@ public sealed partial class TrayApplicationContext
     /// </summary>
     private async Task CheckUpdatesAsync(bool isAutomaticStartupCheck = false)
     {
+        if (_exitInProgress)
+        {
+            return;
+        }
+
+        if (_updateCancellation is not null)
+        {
+            if (isAutomaticStartupCheck)
+            {
+                return;
+            }
+
+            if (_manualUpdate)
+            {
+                ShowWindow();
+                return;
+            }
+
+            // Ручному запросу нужен собственный результат и подтверждение установки.
+            _updateCancellation.Cancel();
+        }
+
+        using var operation = new CancellationTokenSource();
+        _updateCancellation = operation;
+        _manualUpdate = !isAutomaticStartupCheck;
+        try
+        {
+            if (_manualUpdate)
+            {
+                ShowWindow();
+                _mainForm.SetUpdateProgress("Проверяем обновления…");
+            }
+
+            await CheckAvailableUpdatesAsync(isAutomaticStartupCheck, operation.Token);
+        }
+        catch (OperationCanceledException) when (operation.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            if (_updateCancellation == operation)
+            {
+                _updateCancellation = null;
+                if (_manualUpdate && !_isExiting)
+                {
+                    _mainForm.ClearUpdateProgress();
+                }
+            }
+        }
+    }
+
+    private async Task CheckAvailableUpdatesAsync(bool isAutomaticStartupCheck, CancellationToken cancellationToken)
+    {
         using var httpClient = new HttpClient();
-        var managerOutcome = await CheckManagerUpdateAsync(httpClient, isAutomaticStartupCheck);
+        var managerOutcome = await CheckManagerUpdateAsync(httpClient, isAutomaticStartupCheck, cancellationToken);
         if (managerOutcome == ManagerUpdateOutcome.Offered)
         {
             return;
@@ -40,15 +95,18 @@ public sealed partial class TrayApplicationContext
         UpdateCheckResult result;
         try
         {
-            release = await new GitHubReleaseClient(httpClient).GetLatestReleaseAsync(CancellationToken.None);
+            release = await new GitHubReleaseClient(httpClient).GetLatestReleaseAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             result = UpdateCheckService.Compare(_config.LastKnownVersion, release);
         }
         catch (Exception ex)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             _logger.Error("Update check failed.", ex);
             if (!isAutomaticStartupCheck)
             {
-                ThemedMessageBox.Show($"Не удалось проверить обновление.\n\n{ex.Message}", "Zapret Manager", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                var target = managerOutcome == ManagerUpdateOutcome.Unknown ? "обновления" : "обновление zapret (Flowseal)";
+                ThemedMessageBox.Show($"Не удалось проверить {target}.\n\n{ex.Message}", "Zapret Manager", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
 
             return;
@@ -58,9 +116,9 @@ public sealed partial class TrayApplicationContext
         {
             if (UpdateNotificationPolicy.ShouldShowMessage(result.Availability, isAutomaticStartupCheck))
             {
-                // Один общий ответ на кнопку: менеджер и zapret проверяются вместе, пользователю важно лишь,
-                // есть ли что ставить.
-                _notifications.ShowInformation("Обновлений не найдено.");
+                _notifications.ShowInformation(managerOutcome == ManagerUpdateOutcome.Unknown
+                    ? "Для Flowseal обновлений нет. Не удалось проверить версию Zapret Manager."
+                    : "Обновлений не найдено.");
             }
 
             return;
@@ -75,10 +133,11 @@ public sealed partial class TrayApplicationContext
             return;
         }
 
-        await InstallUpdateAsync(httpClient, release, result);
+        await InstallUpdateAsync(httpClient, release, result, cancellationToken);
     }
 
-    private async Task InstallUpdateAsync(HttpClient httpClient, GitHubReleaseInfo release, UpdateCheckResult result)
+    private async Task InstallUpdateAsync(
+        HttpClient httpClient, GitHubReleaseInfo release, UpdateCheckResult result, CancellationToken cancellationToken)
     {
         try
         {
@@ -103,8 +162,10 @@ public sealed partial class TrayApplicationContext
             }
 
             var updateService = new UpdateService(httpClient, _runtimeLayout);
-            var prepareResult = await updateService.PrepareUpdateAsync(release, CancellationToken.None);
+            var prepareResult = await updateService.PrepareUpdateAsync(
+                release, cancellationToken, CreatePreparationProgress("Flowseal", cancellationToken));
             using var preparedUpdate = prepareResult.PreparedUpdate;
+            cancellationToken.ThrowIfCancellationRequested();
             if (preparedUpdate is null)
             {
                 ThemedMessageBox.Show(prepareResult.Message, "Zapret Manager", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -125,6 +186,7 @@ public sealed partial class TrayApplicationContext
             RuntimeUpdateOutcome outcome;
             try
             {
+                _mainForm.SetUpdateProgress("Устанавливаем Flowseal…");
                 var coordinator = new RuntimeUpdateCoordinator(
                     updateService,
                     _config,
@@ -151,9 +213,42 @@ public sealed partial class TrayApplicationContext
         }
         catch (Exception ex)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             _logger.Error("Update install failed.", ex);
             ThemedMessageBox.Show($"Не удалось установить обновление.\n\n{ex.Message}", "Zapret Manager", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
+    }
+
+    private IProgress<UpdatePreparationProgress> CreatePreparationProgress(string product, CancellationToken cancellationToken)
+    {
+        return new Progress<UpdatePreparationProgress>(progress =>
+        {
+            if (cancellationToken.IsCancellationRequested || _updateCancellation?.Token != cancellationToken)
+            {
+                return;
+            }
+
+            switch (progress.Stage)
+            {
+                case UpdatePreparationStage.Downloading when progress.TotalBytes is > 0:
+                    var percent = (int)Math.Clamp(100.0 * progress.DownloadedBytes / progress.TotalBytes.Value, 0, 100);
+                    _mainForm.SetUpdateProgress($"Скачиваем {product}…", percent);
+                    break;
+                case UpdatePreparationStage.Downloading when progress.DownloadedBytes > 0:
+                    var megabytes = progress.DownloadedBytes / (1024.0 * 1024);
+                    _mainForm.SetUpdateProgress($"Скачиваем {product}… {megabytes:0.0} МБ");
+                    break;
+                case UpdatePreparationStage.Downloading:
+                    _mainForm.SetUpdateProgress($"Скачиваем {product}…");
+                    break;
+                case UpdatePreparationStage.Verifying:
+                    _mainForm.SetUpdateProgress($"Проверяем файл {product}…");
+                    break;
+                case UpdatePreparationStage.Extracting:
+                    _mainForm.SetUpdateProgress($"Распаковываем {product}…");
+                    break;
+            }
+        });
     }
 
     private static string BuildUpdateMessage(UpdateCheckResult result)

@@ -6,6 +6,35 @@ namespace ZapretManager.Tests;
 
 public sealed class MainFormNavigationTests
 {
+    [Fact]
+    public void UpdateProgressStaysVisibleAcrossPagesAndRestoresHomeActions()
+    {
+        using var form = new MainForm(new FakeZapretManagerCommands());
+        var update = Get<Button>(form, "CheckUpdatesButton");
+        var discord = Get<Button>(form, "ClearDiscordCacheButton");
+        var progress = Get<Panel>(form, "UpdateProgress");
+        var bar = Assert.Single(progress.Controls.OfType<ProgressBar>());
+
+        form.SetUpdateProgress("Скачиваем Flowseal…", 42);
+        form.ShowSettings(checkUpdates: false, startWithWindows: false);
+
+        Assert.True(IsLocallyVisible(progress));
+        Assert.Equal(0, form.Controls.GetChildIndex(progress));
+        Assert.False(update.Enabled);
+        Assert.False(IsLocallyVisible(discord));
+        Assert.Equal(42, bar.Value);
+        Assert.Contains("42%", bar.AccessibleName);
+
+        form.SetUpdateProgress("Устанавливаем Flowseal…");
+        Assert.Equal(ProgressBarStyle.Marquee, bar.Style);
+        form.ClearUpdateProgress();
+        form.ShowHomePage();
+
+        Assert.False(IsLocallyVisible(progress));
+        Assert.True(IsLocallyVisible(discord));
+        Assert.True(update.Enabled);
+    }
+
     [Theory]
     [InlineData("Settings", "SettingsButton")]
     [InlineData("SpeedTest", "SpeedTestButton")]
@@ -21,20 +50,20 @@ public sealed class MainFormNavigationTests
 
         Click(Get<Button>(form, openButtonName));
 
-        Assert.False(IsPageVisible(home));
-        Assert.True(IsPageVisible(page));
+        Assert.False(IsLocallyVisible(home));
+        Assert.True(IsLocallyVisible(page));
         Assert.Same(form, back.FindForm());
         Assert.Equal("Назад", back.AccessibleName);
         Assert.Equal(originalSize, form.ClientSize);
 
         form.RefreshState();
-        Assert.True(IsPageVisible(page));
-        Assert.False(IsPageVisible(home));
+        Assert.True(IsLocallyVisible(page));
+        Assert.False(IsLocallyVisible(home));
 
         Click(back);
 
-        Assert.True(IsPageVisible(home));
-        Assert.False(IsPageVisible(page));
+        Assert.True(IsLocallyVisible(home));
+        Assert.False(IsLocallyVisible(page));
         Assert.Equal(originalSize, form.ClientSize);
     }
 
@@ -47,8 +76,8 @@ public sealed class MainFormNavigationTests
         var processKey = typeof(MainForm).GetMethod("ProcessCmdKey", BindingFlags.Instance | BindingFlags.NonPublic)!;
         Assert.True((bool)processKey.Invoke(form, [new Message(), Keys.Escape])!);
 
-        Assert.True(IsPageVisible(Get<Panel>(form, "HomePage")));
-        Assert.False(IsPageVisible(Get<Panel>(form, "SettingsPage")));
+        Assert.True(IsLocallyVisible(Get<Panel>(form, "HomePage")));
+        Assert.False(IsLocallyVisible(Get<Panel>(form, "SettingsPage")));
     }
 
     [Fact]
@@ -92,13 +121,13 @@ public sealed class MainFormNavigationTests
     private static void Click(Control control) =>
         typeof(Control).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(control, [EventArgs.Empty]);
 
-    private static bool IsPageVisible(Panel page)
+    private static bool IsLocallyVisible(Control control)
     {
         // Родительская форма в тестах не показывается. Проверяем собственный флаг панели.
         var getState = typeof(Control).GetMethods(BindingFlags.Instance | BindingFlags.NonPublic)
             .Single(method => method.Name == "GetState" && method.GetParameters().Length == 1);
         var flagType = getState.GetParameters()[0].ParameterType;
         var visible = flagType.IsEnum ? Enum.ToObject(flagType, 2) : (object)2;
-        return (bool)getState.Invoke(page, [visible])!;
+        return (bool)getState.Invoke(control, [visible])!;
     }
 }
