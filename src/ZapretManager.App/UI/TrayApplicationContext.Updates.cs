@@ -111,6 +111,11 @@ public sealed partial class TrayApplicationContext
                 return;
             }
 
+            if (_exitInProgress)
+            {
+                return;
+            }
+
             if (!await _zapretActionGate.WaitAsync(0))
             {
                 _notifications.ShowInformation("Другое действие с zapret уже выполняется.");
@@ -121,16 +126,13 @@ public sealed partial class TrayApplicationContext
             try
             {
                 var coordinator = new RuntimeUpdateCoordinator(
+                    updateService,
+                    _config,
+                    _configService,
                     IsManagedProcessRunning,
                     () => CreateExistingZapretStopService().GetCurrentRuntimeProcesses().Count > 0,
-                    action => ExecuteZapretActionAsync(action),
-                    () =>
-                    {
-                        var applyResult = updateService.ApplyPreparedUpdate(preparedUpdate, _config);
-                        _configService.Save(_config);
-                        return applyResult;
-                    });
-                outcome = await coordinator.ApplyAsync();
+                    action => ExecuteZapretActionAsync(action));
+                outcome = await coordinator.ApplyAsync(preparedUpdate);
                 _logger.Info("Update: " + outcome.Message.Replace('\n', ' '));
                 RefreshUi();
             }
@@ -160,7 +162,7 @@ public sealed partial class TrayApplicationContext
         {
             UpdateAvailability.UpToDate => "Установлена последняя версия zapret (Flowseal).",
             UpdateAvailability.UpdateAvailable => "Доступна новая версия zapret (Flowseal).",
-            UpdateAvailability.UnknownCurrentVersion => "Текущая версия zapret (Flowseal) неизвестна. Последняя версия сохранена как базовая.",
+            UpdateAvailability.UnknownCurrentVersion => "Текущая версия zapret (Flowseal) неизвестна.",
             _ => "Статус обновления zapret (Flowseal) неизвестен."
         };
 

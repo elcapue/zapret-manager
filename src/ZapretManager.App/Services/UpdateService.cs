@@ -68,7 +68,7 @@ public sealed class UpdateService
                     null);
             }
 
-            var extractDirectory = Path.Combine(workDirectory, SanitizePathSegment(release.TagName));
+            var extractDirectory = Path.Combine(workDirectory, "package");
             Directory.CreateDirectory(extractDirectory);
             ZipFile.ExtractToDirectory(zipPath, extractDirectory);
 
@@ -112,52 +112,15 @@ public sealed class UpdateService
     {
         ArgumentNullException.ThrowIfNull(preparedUpdate);
 
-        var preserveDirectory = Path.Combine(preparedUpdate.WorkDirectory, "preserve");
         try
         {
-            PreserveUserFiles(preserveDirectory);
-            var ipsetMode = IpsetListMode.Detect(_layout.RuntimeDirectory);
-
-            var backupDirectory = Path.Combine(_layout.BackupsDirectory, "runtime-previous");
-            DeleteDirectoryIfExists(backupDirectory);
-            if (Directory.Exists(_layout.RuntimeDirectory) &&
-                Directory.EnumerateFileSystemEntries(_layout.RuntimeDirectory).Any())
-            {
-                Directory.Move(_layout.RuntimeDirectory, backupDirectory);
-            }
-            else
-            {
-                DeleteDirectoryIfExists(_layout.RuntimeDirectory);
-            }
-
-            try
-            {
-                CopyDirectory(preparedUpdate.PackageRoot, _layout.RuntimeDirectory);
-                RestoreUserFiles(preserveDirectory);
-                if (ipsetMode is { } mode)
-                {
-                    IpsetListMode.Apply(_layout.RuntimeDirectory, mode);
-                }
-
-                config.LastKnownVersion = preparedUpdate.Release.TagName;
-                return new UpdateApplyResult(
-                    UpdateApplyStatus.Applied,
-                    $"Обновление до {preparedUpdate.Release.TagName} установлено.");
-            }
-            catch (Exception ex)
-            {
-                DeleteDirectoryIfExists(_layout.RuntimeDirectory);
-                if (Directory.Exists(backupDirectory))
-                {
-                    Directory.Move(backupDirectory, _layout.RuntimeDirectory);
-                }
-
-                return new UpdateApplyResult(UpdateApplyStatus.Failed, "Не удалось заменить runtime, выполнен rollback: " + ex.Message);
-            }
-            finally
-            {
-                DeleteDirectoryIfExists(preserveDirectory);
-            }
+            var replacement = StageReplacement(preparedUpdate);
+            replacement.Activate();
+            var backupWarning = replacement.SaveBackup();
+            config.LastKnownVersion = preparedUpdate.Release.TagName;
+            return new UpdateApplyResult(
+                UpdateApplyStatus.Applied,
+                AppliedMessage(preparedUpdate, backupWarning));
         }
         catch (Exception ex)
         {
@@ -165,11 +128,20 @@ public sealed class UpdateService
         }
     }
 
-    private static string SanitizePathSegment(string value)
+    internal RuntimeReplacement StageReplacement(PreparedUpdate preparedUpdate)
     {
-        var invalid = Path.GetInvalidFileNameChars();
-        return new string(value.Select(ch => invalid.Contains(ch) ? '_' : ch).ToArray());
+        PreserveUserFiles(preparedUpdate.PackageRoot);
+        if (IpsetListMode.Detect(_layout.RuntimeDirectory) is { } mode)
+        {
+            IpsetListMode.Apply(preparedUpdate.PackageRoot, mode);
+        }
+
+        return new RuntimeReplacement(_layout, preparedUpdate.PackageRoot);
     }
+
+    internal static string AppliedMessage(PreparedUpdate preparedUpdate, string? backupWarning) =>
+        $"Обновление до {preparedUpdate.Release.TagName} установлено." +
+        (backupWarning is null ? string.Empty : "\n" + backupWarning);
 
     private static string? FindValidPackageRoot(string extractDirectory, out IReadOnlyList<string> missingItems)
     {
@@ -196,7 +168,7 @@ public sealed class UpdateService
         return null;
     }
 
-    private void PreserveUserFiles(string preserveDirectory)
+    private void PreserveUserFiles(string stagedDirectory)
     {
         foreach (var relativePath in PreservedRelativePaths)
         {
@@ -206,26 +178,7 @@ public sealed class UpdateService
                 continue;
             }
 
-            var target = CombineRelative(preserveDirectory, relativePath);
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(source, target, overwrite: true);
-        }
-    }
-
-    private void RestoreUserFiles(string preserveDirectory)
-    {
-        foreach (var relativePath in Directory.Exists(preserveDirectory)
-            ? Directory.GetFiles(preserveDirectory, "*", SearchOption.AllDirectories)
-                .Select(path => Path.GetRelativePath(preserveDirectory, path).Replace(Path.DirectorySeparatorChar, '/'))
-            : Array.Empty<string>())
-        {
-            var source = CombineRelative(preserveDirectory, relativePath);
-            if (!File.Exists(source))
-            {
-                continue;
-            }
-
-            var target = CombineRelative(_layout.RuntimeDirectory, relativePath);
+            var target = CombineRelative(stagedDirectory, relativePath);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Copy(source, target, overwrite: true);
         }
@@ -236,35 +189,14 @@ public sealed class UpdateService
         return Path.Combine(root, relativePath.Replace('/', Path.DirectorySeparatorChar));
     }
 
-    private static void CopyDirectory(string sourceDirectory, string targetDirectory)
-    {
-        Directory.CreateDirectory(targetDirectory);
-        foreach (var directory in Directory.GetDirectories(sourceDirectory, "*", SearchOption.AllDirectories))
-        {
-            Directory.CreateDirectory(directory.Replace(sourceDirectory, targetDirectory));
-        }
-
-        foreach (var file in Directory.GetFiles(sourceDirectory, "*", SearchOption.AllDirectories))
-        {
-            var target = file.Replace(sourceDirectory, targetDirectory);
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(file, target, overwrite: true);
-        }
-    }
-
-    private static void DeleteDirectoryIfExists(string path)
-    {
-        if (Directory.Exists(path))
-        {
-            Directory.Delete(path, recursive: true);
-        }
-    }
-
-    private static void TryDeleteDirectoryIfExists(string path)
+    internal static void TryDeleteDirectoryIfExists(string path)
     {
         try
         {
-            DeleteDirectoryIfExists(path);
+            if (Directory.Exists(path))
+            {
+                Directory.Delete(path, recursive: true);
+            }
         }
         catch
         {

@@ -9,7 +9,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\..\assets\branding\zapret-manager.ico</ApplicationIcon>
     <AssemblyName>Zapret Manager</AssemblyName>
-    <Version>0.1.2</Version>
+    <Version>0.1.3</Version>
     <Product>Zapret Manager</Product>
     <Description>Unofficial GUI manager for Flowseal zapret-discord-youtube</Description>
     <Copyright>Copyright (c) 2026 Zapret Manager contributors</Copyright>

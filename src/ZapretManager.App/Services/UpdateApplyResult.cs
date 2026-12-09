@@ -26,14 +26,14 @@ public sealed record UpdatePrepareResult(
 
 public sealed class PreparedUpdate : IDisposable
 {
+    private readonly string _workDirectory;
+
     internal PreparedUpdate(string workDirectory, string packageRoot, GitHubReleaseInfo release)
     {
-        WorkDirectory = workDirectory;
+        _workDirectory = workDirectory;
         PackageRoot = packageRoot;
         Release = release;
     }
-
-    internal string WorkDirectory { get; }
 
     internal string PackageRoot { get; }
 
@@ -41,16 +41,6 @@ public sealed class PreparedUpdate : IDisposable
 
     public void Dispose()
     {
-        try
-        {
-            if (Directory.Exists(WorkDirectory))
-            {
-                Directory.Delete(WorkDirectory, recursive: true);
-            }
-        }
-        catch
-        {
-            // Очистка temp не должна менять результат установки или rollback.
-        }
+        UpdateService.TryDeleteDirectoryIfExists(_workDirectory);
     }
 }
