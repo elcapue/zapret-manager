@@ -33,7 +33,7 @@ public sealed class RuntimeUpdateCoordinator
         {
             return new RuntimeUpdateOutcome(
                 false,
-                "Обновление остановлено: текущий runtime использует внешний winws.exe. Закройте его через его собственный launcher или вручную, затем повторите обновление.");
+                "Обновление остановлено: текущий runtime использует внешний процесс zapret. Закройте его и повторите обновление.");
         }
 
         if (wasStartedByManager)

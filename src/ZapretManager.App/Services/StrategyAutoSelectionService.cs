@@ -288,7 +288,7 @@ public sealed class StrategyAutoSelectionService
             StrategyAutoSelectionStatus.StopFailed,
             null,
             summaries,
-            $"Не удалось остановить winws.exe {context}: {stopResult.Message}");
+            $"Не удалось остановить zapret {context}: {stopResult.Message}");
     }
 
     private sealed record StrategyRun(IReadOnlyList<ProbeAttempt>? Attempts, ZapretRunResult? StopFailure);

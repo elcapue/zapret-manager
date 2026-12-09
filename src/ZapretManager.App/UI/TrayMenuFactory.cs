@@ -44,7 +44,7 @@ public static class TrayMenuFactory
         var strategyMenu = new ToolStripMenuItem("Стратегия");
         AddStrategyItems(strategyMenu, strategies, commands);
         menu.Items.Add(strategyMenu);
-        menu.Items.Add(Item("Очистить кеш Discord...", commands.ClearDiscordCache));
+        menu.Items.Add(Item("Очистить кеш Discord", commands.ClearDiscordCache));
         menu.Items.Add(Item("Проверить обновления", commands.CheckUpdates));
         menu.Items.Add(Item("Настройки", commands.OpenSettings));
         menu.Items.Add(new ToolStripSeparator());

@@ -27,7 +27,7 @@ public sealed class TrayMenuFactoryTests
             "Открыть",
             .. zapretActions,
             "Стратегия",
-            "Очистить кеш Discord...",
+            "Очистить кеш Discord",
             "Проверить обновления",
             "Настройки",
             "Выход"
@@ -112,7 +112,7 @@ public sealed class TrayMenuFactoryTests
 
         var item = Assert.IsType<ToolStripMenuItem>(menu.Items
             .OfType<ToolStripItem>()
-            .Single(candidate => candidate.Text == "Очистить кеш Discord..."));
+            .Single(candidate => candidate.Text == "Очистить кеш Discord"));
         item.PerformClick();
 
         Assert.Equal(["ClearDiscordCache"], commands.Calls);

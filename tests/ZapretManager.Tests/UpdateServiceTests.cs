@@ -33,6 +33,48 @@ public sealed class UpdateServiceTests
     }
 
     [Fact]
+    public async Task ApplyUpdateAsync_UpgradesFromWinwsToWinws2AndKeepsUserData()
+    {
+        var layout = RuntimeLayout.ForDirectory(Directory.CreateTempSubdirectory("zapret-update-test-").FullName);
+        layout.EnsureDirectories();
+        Directory.CreateDirectory(Path.Combine(layout.RuntimeDirectory, "bin"));
+        Directory.CreateDirectory(Path.Combine(layout.RuntimeDirectory, "lists"));
+        File.WriteAllText(Path.Combine(layout.RuntimeDirectory, "bin", "winws.exe"), "old");
+        File.WriteAllText(Path.Combine(layout.RuntimeDirectory, "lists", "list-general-user.txt"), "example.org");
+        var bytes = CreateZapretReleaseZip("zapret-discord-youtube-2.0.0", useWinws2: true);
+        var asset = new ReleaseAssetInfo("zapret.zip", "https://example.test/update.zip", "sha256:" + Sha256Hex(bytes));
+        var config = new AppConfig { LastKnownVersion = "1.10.4" };
+        var service = new UpdateService(new HttpClient(new BytesHttpHandler(bytes)), layout);
+
+        var result = await service.ApplyUpdateAsync(new GitHubReleaseInfo("2.0.0", asset), config, CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Equal("2.0.0", config.LastKnownVersion);
+        Assert.True(RuntimeValidator.Validate(layout.RuntimeDirectory).IsComplete);
+        Assert.False(File.Exists(Path.Combine(layout.RuntimeDirectory, "bin", "winws.exe")));
+        Assert.True(File.Exists(Path.Combine(layout.RuntimeDirectory, "bin", "winws2.exe")));
+        Assert.Equal("example.org", File.ReadAllText(Path.Combine(layout.RuntimeDirectory, "lists", "list-general-user.txt")));
+        Assert.True(File.Exists(Path.Combine(layout.BackupsDirectory, "runtime-previous", "bin", "winws.exe")));
+    }
+
+    [Fact]
+    public async Task PrepareUpdateAsync_ReportsMissingFilesFromPackageFolder()
+    {
+        var layout = RuntimeLayout.ForDirectory(Directory.CreateTempSubdirectory("zapret-update-test-").FullName);
+        var bytes = CreateZapretReleaseZip("zapret-discord-youtube-2.0.0", useWinws2: true, omitBlobs: true);
+        var asset = new ReleaseAssetInfo("zapret.zip", "https://example.test/update.zip", "sha256:" + Sha256Hex(bytes));
+        var service = new UpdateService(new HttpClient(new BytesHttpHandler(bytes)), layout);
+
+        var result = await service.PrepareUpdateAsync(new GitHubReleaseInfo("2.0.0", asset), CancellationToken.None);
+
+        Assert.Equal(UpdateApplyStatus.InvalidPackage, result.Status);
+        Assert.Contains("Flowseal 2.0.0", result.Message);
+        Assert.Contains("lua/blobs.lua", result.Message);
+        Assert.DoesNotContain("WinDivert", result.Message);
+        Assert.Null(result.PreparedUpdate);
+    }
+
+    [Fact]
     public async Task ApplyUpdateAsync_WhenDigestDoesNotMatch_DoesNotReplaceRuntime()
     {
         var baseDir = Directory.CreateTempSubdirectory("zapret-update-test-").FullName;
@@ -191,16 +233,29 @@ public sealed class UpdateServiceTests
     private static byte[] CreateZapretReleaseZip(
         string rootFolder,
         string? ipsetAllContent = null,
-        string? ipsetBackupContent = null)
+        string? ipsetBackupContent = null,
+        bool useWinws2 = false,
+        bool omitBlobs = false)
     {
         using var stream = new MemoryStream();
         using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
         {
-            AddEntry(archive, $"{rootFolder}/bin/winws.exe", "winws");
+            AddEntry(archive, $"{rootFolder}/bin/{(useWinws2 ? "winws2.exe" : "winws.exe")}", "winws");
             AddEntry(archive, $"{rootFolder}/bin/WinDivert64.sys", "driver");
             AddEntry(archive, $"{rootFolder}/bin/WinDivert.dll", "dll");
             AddEntry(archive, $"{rootFolder}/service.bat", "service");
             AddEntry(archive, $"{rootFolder}/general.bat", "general");
+            if (useWinws2)
+            {
+                AddEntry(archive, $"{rootFolder}/bin/cygwin1.dll", "cygwin");
+                AddEntry(archive, $"{rootFolder}/lua/zapret-lib.lua", "lib");
+                AddEntry(archive, $"{rootFolder}/lua/zapret-antidpi.lua", "antidpi");
+                if (!omitBlobs)
+                {
+                    AddEntry(archive, $"{rootFolder}/lua/blobs.lua", "blobs");
+                }
+            }
+
             if (ipsetAllContent is not null)
             {
                 AddEntry(archive, $"{rootFolder}/lists/ipset-all.txt", ipsetAllContent);

@@ -7,7 +7,7 @@ public sealed class WinwsProcessInspector : IWinwsProcessInspector
     public IReadOnlyList<WinwsProcessInfo> FindRunning()
     {
         var processes = new List<WinwsProcessInfo>();
-        foreach (var process in Process.GetProcessesByName("winws"))
+        foreach (var process in FindByName())
         {
             using (process)
             {
@@ -51,6 +51,11 @@ public sealed class WinwsProcessInspector : IWinwsProcessInspector
         }
 
         return processes;
+    }
+
+    internal static IEnumerable<Process> FindByName()
+    {
+        return ZapretExecutable.Names.SelectMany(name => Process.GetProcessesByName(Path.GetFileNameWithoutExtension(name)));
     }
 
     public bool TryStop(WinwsProcessInfo processInfo, out string errorMessage)

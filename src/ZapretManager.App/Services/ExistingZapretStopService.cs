@@ -9,7 +9,7 @@ public sealed class ExistingZapretStopService
 
     private readonly ICommandRunner _commandRunner;
     private readonly IWinwsProcessInspector _processInspector;
-    private readonly string _runtimeWinwsPath;
+    private readonly string[] _runtimeExecutablePaths;
 
     public ExistingZapretStopService(
         ICommandRunner commandRunner,
@@ -18,13 +18,14 @@ public sealed class ExistingZapretStopService
     {
         _commandRunner = commandRunner;
         _processInspector = processInspector;
-        _runtimeWinwsPath = Path.Combine(runtimeDirectory, "bin", "winws.exe");
+        _runtimeExecutablePaths = ZapretExecutable.GetRuntimePaths(runtimeDirectory).ToArray();
     }
 
     public IReadOnlyList<WinwsProcessInfo> GetCurrentRuntimeProcesses()
     {
         return _processInspector.FindRunning()
-            .Where(process => PathComparer.AreEqual(process.ExecutablePath, _runtimeWinwsPath))
+            .Where(process => !string.IsNullOrWhiteSpace(process.ExecutablePath) &&
+                _runtimeExecutablePaths.Any(path => PathComparer.AreEqual(process.ExecutablePath, path)))
             .ToArray();
     }
 
@@ -45,21 +46,22 @@ public sealed class ExistingZapretStopService
 
         foreach (var process in GetCurrentRuntimeProcesses())
         {
+            var processName = Path.GetFileName(process.ExecutablePath);
             if (!_processInspector.TryStop(process, out var errorMessage))
             {
                 return new ExistingZapretStopResult(
                     ExistingZapretStopStatus.CommandFailed,
-                    $"Не удалось остановить winws.exe (PID {process.ProcessId}) из текущего runtime. {errorMessage}");
+                    $"Не удалось остановить {processName} (PID {process.ProcessId}) из текущего runtime. {errorMessage}");
             }
 
-            stopped.Add($"winws.exe (PID {process.ProcessId})");
+            stopped.Add($"{processName} (PID {process.ProcessId})");
         }
 
         if (stopped.Count == 0)
         {
             return new ExistingZapretStopResult(
                 ExistingZapretStopStatus.NothingToStop,
-                "В текущем runtime нет активного zapret. Внешние winws.exe из других папок менеджер не останавливает.");
+                "В текущем runtime нет активного zapret.");
         }
 
         return new ExistingZapretStopResult(ExistingZapretStopStatus.Stopped, "Остановлено: " + string.Join(", ", stopped) + ".");

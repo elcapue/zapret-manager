@@ -166,7 +166,7 @@ public sealed partial class TrayApplicationContext
 
         return result.Availability == UpdateAvailability.UpToDate
             ? status
-            : $"{status}\nЭто пакет стратегий и winws.exe, а не сам Zapret Manager.\n\n" +
+            : $"{status}\nОбновятся ядро zapret и стратегии Flowseal.\n\n" +
               $"Текущая версия: {result.CurrentVersion}\nНовая версия: {result.LatestVersion}";
     }
 }

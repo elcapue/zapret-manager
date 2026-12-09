@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using ZapretManager.App.Core;
 
 namespace ZapretManager.App.Services;
@@ -33,12 +32,13 @@ public sealed class ZapretDetectionService
 
     private static bool IsWinwsProcessRunning()
     {
-        var processes = Process.GetProcessesByName("winws");
-        foreach (var process in processes)
+        var found = false;
+        foreach (var process in WinwsProcessInspector.FindByName())
         {
+            found = true;
             process.Dispose();
         }
 
-        return processes.Length > 0;
+        return found;
     }
 }

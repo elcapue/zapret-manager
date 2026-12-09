@@ -52,7 +52,7 @@ public sealed class RuntimeUpdateCoordinatorTests
         var outcome = await coordinator.ApplyAsync();
 
         Assert.False(outcome.IsSuccess);
-        Assert.Contains("внешний winws.exe", outcome.Message);
+        Assert.Contains("внешний процесс zapret", outcome.Message);
         Assert.False(applied);
         Assert.Empty(calls);
     }

@@ -55,7 +55,8 @@ public sealed class ProcessSupervisor
         out string errorMessage)
     {
         var candidates = _processInspector.FindRunning()
-            .Where(candidate => PathComparer.AreEqual(candidate.ExecutablePath, executablePath))
+            .Where(candidate => !string.IsNullOrWhiteSpace(candidate.ExecutablePath) &&
+                PathComparer.AreEqual(candidate.ExecutablePath, executablePath))
             .Where(candidate => !baseline.Any(existing =>
                 existing.ProcessId == candidate.ProcessId &&
                 existing.StartedAtUtc == candidate.StartedAtUtc))
@@ -63,13 +64,13 @@ public sealed class ProcessSupervisor
 
         if (candidates.Length == 0)
         {
-            errorMessage = "winws.exe не появился после запуска стратегии.";
+            errorMessage = $"{Path.GetFileName(executablePath)} не появился после запуска стратегии.";
             return false;
         }
 
         if (candidates.Length > 1)
         {
-            errorMessage = "После запуска обнаружено несколько новых winws.exe; невозможно безопасно определить процесс менеджера.";
+            errorMessage = $"После запуска обнаружено несколько процессов {Path.GetFileName(executablePath)}. Не удалось определить процесс менеджера.";
             return false;
         }
 
@@ -102,7 +103,7 @@ public sealed class ProcessSupervisor
 
         if (!_processInspector.TryStop(process, out var errorMessage))
         {
-            return new ZapretRunResult(ZapretRunStatus.CommandFailed, "Не удалось остановить управляемый winws.exe. " + errorMessage);
+            return new ZapretRunResult(ZapretRunStatus.CommandFailed, "Не удалось остановить процесс zapret. " + errorMessage);
         }
 
         ClearIfCurrent(state);

@@ -12,6 +12,7 @@ public sealed class UpdateService
         "lists/ipset-exclude-user.txt",
         "utils/game_filter.enabled",
         "utils/check_updates.enabled",
+        "utils/youtube_ws.enabled",
         "bin/ACTIVE_DISCORD_UDP.bin",
         "bin/ACTIVE_GAME_UDP.bin"
     ];
@@ -71,12 +72,14 @@ public sealed class UpdateService
             Directory.CreateDirectory(extractDirectory);
             ZipFile.ExtractToDirectory(zipPath, extractDirectory);
 
-            var packageRoot = FindValidPackageRoot(extractDirectory);
+            var packageRoot = FindValidPackageRoot(extractDirectory, out var missingItems);
             if (packageRoot is null)
             {
                 return new UpdatePrepareResult(
                     UpdateApplyStatus.InvalidPackage,
-                    "Архив не содержит обязательные файлы zapret.",
+                    $"Архив Flowseal {release.TagName} несовместим с менеджером.\n\n" +
+                    $"Не найдены обязательные файлы: {string.Join(", ", missingItems)}.\n\n" +
+                    "Обновление не установлено.",
                     null);
             }
 
@@ -168,15 +171,29 @@ public sealed class UpdateService
         return new string(value.Select(ch => invalid.Contains(ch) ? '_' : ch).ToArray());
     }
 
-    private static string? FindValidPackageRoot(string extractDirectory)
+    private static string? FindValidPackageRoot(string extractDirectory, out IReadOnlyList<string> missingItems)
     {
-        if (RuntimeValidator.Validate(extractDirectory).IsComplete)
+        missingItems = RuntimeValidator.Validate(extractDirectory).MissingItems;
+        if (missingItems.Count == 0)
         {
             return extractDirectory;
         }
 
-        return Directory.GetDirectories(extractDirectory)
-            .FirstOrDefault(directory => RuntimeValidator.Validate(directory).IsComplete);
+        foreach (var directory in Directory.EnumerateDirectories(extractDirectory))
+        {
+            var validation = RuntimeValidator.Validate(directory);
+            if (validation.IsComplete)
+            {
+                return directory;
+            }
+
+            if (validation.MissingItems.Count < missingItems.Count)
+            {
+                missingItems = validation.MissingItems;
+            }
+        }
+
+        return null;
     }
 
     private void PreserveUserFiles(string preserveDirectory)

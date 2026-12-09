@@ -14,7 +14,7 @@ public sealed class RuntimeValidatorTests
         var result = RuntimeValidator.Validate(layout.RuntimeDirectory);
 
         Assert.False(result.IsComplete);
-        Assert.Contains("bin/winws.exe", result.MissingItems);
+        Assert.Contains("bin/winws2.exe или bin/winws.exe", result.MissingItems);
         Assert.Contains("bin/WinDivert64.sys", result.MissingItems);
         Assert.Contains("bin/WinDivert.dll", result.MissingItems);
         Assert.Contains("service.bat", result.MissingItems);

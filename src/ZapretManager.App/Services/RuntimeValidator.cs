@@ -18,7 +18,19 @@ public static class RuntimeValidator
     {
         var missingItems = new List<string>();
 
-        AddIfMissing(missingItems, runtimeDirectory, "bin/winws.exe");
+        var executable = ZapretExecutable.FindInRuntime(runtimeDirectory);
+        if (executable is null)
+        {
+            missingItems.Add("bin/winws2.exe или bin/winws.exe");
+        }
+        else if (string.Equals(Path.GetFileName(executable), ZapretExecutable.CurrentName, StringComparison.OrdinalIgnoreCase))
+        {
+            AddIfMissing(missingItems, runtimeDirectory, "bin/cygwin1.dll");
+            AddIfMissing(missingItems, runtimeDirectory, "lua/blobs.lua");
+            AddIfMissing(missingItems, runtimeDirectory, "lua/zapret-lib.lua");
+            AddIfMissing(missingItems, runtimeDirectory, "lua/zapret-antidpi.lua");
+        }
+
         AddIfMissing(missingItems, runtimeDirectory, "bin/WinDivert64.sys");
         AddIfMissing(missingItems, runtimeDirectory, "bin/WinDivert.dll");
         AddIfMissing(missingItems, runtimeDirectory, "service.bat");

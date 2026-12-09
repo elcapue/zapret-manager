@@ -271,8 +271,8 @@ public sealed partial class TrayApplicationContext : ApplicationContext, IZapret
             if (!status.ZapretServiceRunning && runtimeProcesses.Count == 0)
             {
                 var message = status.WinwsProcessRunning
-                    ? "Обнаружен внешний winws.exe из другой папки. Закройте его через исходный launcher или вручную, затем повторите действие. Менеджер не останавливает неизвестные процессы."
-                    : "Активный service zapret или winws.exe из текущего runtime не найден.";
+                    ? "Обнаружен процесс zapret из другой папки. Закройте его и повторите действие."
+                    : "Активная служба zapret и процессы из текущего runtime не найдены.";
                 ThemedMessageBox.Show(message, "Zapret Manager", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
@@ -336,7 +336,7 @@ public sealed partial class TrayApplicationContext : ApplicationContext, IZapret
 
         foreach (var process in runtimeProcesses)
         {
-            items.Add($"- winws.exe (PID {process.ProcessId})");
+            items.Add($"- {Path.GetFileName(process.ExecutablePath)} (PID {process.ProcessId})");
         }
 
         return string.Join(Environment.NewLine, items);

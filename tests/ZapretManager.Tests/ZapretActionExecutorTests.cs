@@ -83,7 +83,7 @@ public sealed class ZapretActionExecutorTests
         var response = await fixture.Executor.ExecuteAsync(ZapretActionKind.AutoSelect);
 
         Assert.Equal(ZapretActionOutcome.Failed, response.Outcome);
-        Assert.Contains("внешний winws.exe", response.Message);
+        Assert.Contains("внешний процесс zapret", response.Message);
         Assert.Empty(fixture.Runner.Calls);
     }
 

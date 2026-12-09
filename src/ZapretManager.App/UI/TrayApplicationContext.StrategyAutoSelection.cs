@@ -100,7 +100,7 @@ public sealed partial class TrayApplicationContext
         if (DetectZapretStatus().ZapretServiceExists)
         {
             var removeConfirmation = ThemedMessageBox.Show(
-                "Для автовыбора нужно удалить Windows service zapret. Удалить его сейчас?\n\nВнешние winws.exe и WinDivert-службы не изменятся.",
+                "Для автовыбора нужно удалить службу zapret. Удалить её сейчас?",
                 "Zapret Manager",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Warning);

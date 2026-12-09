@@ -248,7 +248,7 @@ public sealed class MainForm : Form
         clearDiscordCacheButton.Height = 26;
         clearDiscordCacheButton.Font = UiTheme.GetFont(8.5F);
         clearDiscordCacheButton.AccessibleName = "Очистить кеш Discord";
-        clearDiscordCacheButton.AccessibleDescription = "Закрыть Discord и удалить его кеш — помогает, если после смены стратегии Discord не грузится.";
+        clearDiscordCacheButton.AccessibleDescription = "Закрыть Discord, очистить кеш и снова запустить клиент.";
         _toolTip.SetToolTip(clearDiscordCacheButton, clearDiscordCacheButton.AccessibleDescription);
 
         Controls.Add(logoTile);

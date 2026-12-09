@@ -19,12 +19,14 @@ public sealed class ExistingZapretStopServiceTests
         Assert.Contains(runner.Calls, call => call.FileName == "sc.exe" && call.Arguments == "stop zapret");
     }
 
-    [Fact]
-    public void StopExisting_WhenWinwsRunsFromCurrentRuntime_StopsOnlyThatPid()
+    [Theory]
+    [InlineData("winws.exe")]
+    [InlineData("winws2.exe")]
+    public void StopExisting_WhenWinwsRunsFromCurrentRuntime_StopsOnlyThatPid(string executable)
     {
         var inspector = new FakeWinwsProcessInspector();
-        inspector.Processes.Add(new WinwsProcessInfo(100, DateTime.UtcNow, "C:/runtime/bin/winws.exe"));
-        inspector.Processes.Add(new WinwsProcessInfo(200, DateTime.UtcNow, "C:/external/bin/winws.exe"));
+        inspector.Processes.Add(new WinwsProcessInfo(100, DateTime.UtcNow, "C:/runtime/bin/" + executable));
+        inspector.Processes.Add(new WinwsProcessInfo(200, DateTime.UtcNow, "C:/external/bin/" + executable));
         var service = CreateService(new FakeCommandRunner(), inspector);
 
         var result = service.StopExisting(new ZapretStatus { WinwsProcessRunning = true });

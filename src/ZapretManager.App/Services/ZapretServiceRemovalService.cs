@@ -39,7 +39,7 @@ public sealed class ZapretServiceRemovalService
 
         return new ZapretServiceRemovalResult(
             ZapretServiceRemovalStatus.Removed,
-            "Windows service zapret удалён. WinDivert-службы и внешние winws.exe менеджер не изменяет.");
+            "Служба zapret удалена. WinDivert и внешние процессы zapret продолжают работать, если были запущены.");
     }
 
     private ZapretServiceRemovalResult Run(string fileName, string arguments)

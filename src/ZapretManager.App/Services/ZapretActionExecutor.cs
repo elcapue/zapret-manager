@@ -106,7 +106,7 @@ public sealed class ZapretActionExecutor
         {
             return new ZapretActionResponse(
                 ZapretActionOutcome.Failed,
-                "Обнаружен внешний winws.exe. Закройте его, иначе результаты проверки стратегий будут недостоверны.");
+                "Обнаружен внешний процесс zapret. Закройте его перед проверкой стратегий.");
         }
 
         var strategies = StrategyService.DiscoverStrategies(_runtimeLayout.RuntimeDirectory, _config.SelectedStrategy);

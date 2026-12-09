@@ -54,17 +54,19 @@ public sealed class BatStrategyRunnerTests
         Assert.Empty(runner.DetachedCalls);
     }
 
-    [Fact]
-    public void Start_WhenStrategyLaunchesWinws_TracksExactProcessAndUsesBackgroundWrapper()
+    [Theory]
+    [InlineData("winws.exe")]
+    [InlineData("winws2.exe")]
+    public void Start_WhenStrategyLaunchesWinws_TracksExactProcessAndUsesBackgroundWrapper(string executable)
     {
         var runtimeDirectory = Directory.CreateTempSubdirectory("zapret-runtime-test-").FullName;
-        var strategy = CreateStrategy(runtimeDirectory);
+        var strategy = CreateStrategy(runtimeDirectory, executable);
         var inspector = new FakeWinwsProcessInspector();
         var runner = new FakeCommandRunner();
         runner.OnStartDetached = () => inspector.Processes.Add(new WinwsProcessInfo(
             4321,
             DateTime.UtcNow,
-            Path.Combine(runtimeDirectory, "bin", "winws.exe")));
+            Path.Combine(runtimeDirectory, "bin", executable)));
         var config = new AppConfig();
         var zapretRunner = new BatStrategyRunner(runner, config, inspector, TimeSpan.Zero);
 
@@ -72,6 +74,7 @@ public sealed class BatStrategyRunnerTests
 
         Assert.Equal(ZapretRunStatus.Started, result.Status);
         Assert.Equal(4321, config.ManagedProcess?.ProcessId);
+        Assert.Equal(Path.Combine(runtimeDirectory, "bin", executable), config.ManagedProcess?.ExecutablePath);
         Assert.Equal(strategy.FileName, config.ManagedProcess?.StrategyFileName);
         Assert.Contains(runner.DetachedCalls, call =>
             call.FileName == "cmd.exe" &&
@@ -80,12 +83,12 @@ public sealed class BatStrategyRunnerTests
 
         var launchScript = File.ReadAllText(Path.Combine(runtimeDirectory, "zapret-manager-run.cmd"));
         Assert.StartsWith("@set NO_UPDATE_CHECK=1\r\n@echo off", launchScript);
-        Assert.Contains("start \"zapret: %~n0\" /b \"%BIN%winws.exe\"", launchScript);
+        Assert.Contains($"start \"zapret: %~n0\" /b \"%BIN%{executable}\"", launchScript);
         Assert.DoesNotContain(" /min ", launchScript);
     }
 
     [Fact]
-    public void WriteLaunchScript_PreservesOriginalBytesAndDropsBom()
+    public void BuildLaunchScript_PreservesOriginalBytesAndDropsBom()
     {
         var runtimeDirectory = Directory.CreateTempSubdirectory("zapret-runtime-test-").FullName;
         var strategyPath = Path.Combine(runtimeDirectory, "general.bat");
@@ -94,12 +97,12 @@ public sealed class BatStrategyRunnerTests
             "@echo off\r\n:: Комментарий\r\nstart \"zapret: %~n0\" /min \"%BIN%winws.exe\" --wf-tcp=443\r\n");
         File.WriteAllBytes(strategyPath, [0xEF, 0xBB, 0xBF, .. body, 0xAE]);
 
-        BatStrategyRunner.WriteLaunchScript(runtimeDirectory, strategyPath);
-
-        var written = File.ReadAllBytes(Path.Combine(runtimeDirectory, BatStrategyRunner.LaunchScriptFileName));
+        var launchScript = BatStrategyRunner.BuildLaunchScript(strategyPath, out var executableName);
+        var written = System.Text.Encoding.Latin1.GetBytes(launchScript);
         var expectedBody = new System.Text.UTF8Encoding(false).GetBytes(
             "@set NO_UPDATE_CHECK=1\r\n@echo off\r\n:: Комментарий\r\nstart \"zapret: %~n0\" /b \"%BIN%winws.exe\" --wf-tcp=443\r\n");
         Assert.Equal([.. expectedBody, 0xAE], written);
+        Assert.Equal("winws.exe", executableName);
     }
 
     [Fact]
@@ -163,15 +166,15 @@ public sealed class BatStrategyRunnerTests
         Assert.Equal(5678, inspector.Processes.Single().ProcessId);
     }
 
-    private static StrategyInfo CreateStrategy(string runtimeDirectory)
+    private static StrategyInfo CreateStrategy(string runtimeDirectory, string executable = "winws.exe")
     {
         Directory.CreateDirectory(Path.Combine(runtimeDirectory, "bin"));
-        File.WriteAllText(Path.Combine(runtimeDirectory, "bin", "winws.exe"), string.Empty);
+        File.WriteAllText(Path.Combine(runtimeDirectory, "bin", executable), string.Empty);
         var strategyPath = Path.Combine(runtimeDirectory, "general (ALT).bat");
         File.WriteAllText(
             strategyPath,
             "@echo off" + Environment.NewLine +
-            "start \"zapret: %~n0\" /min \"%BIN%winws.exe\" --wf-tcp=80 ^" + Environment.NewLine +
+            $"start \"zapret: %~n0\" /min \"%BIN%{executable}\" --wf-tcp=80 ^" + Environment.NewLine +
             "--filter-tcp=443" + Environment.NewLine);
         return new StrategyInfo("general (ALT).bat", strategyPath, isSelected: true);
     }

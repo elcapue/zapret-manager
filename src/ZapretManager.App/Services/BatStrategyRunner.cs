@@ -12,8 +12,8 @@ public sealed class BatStrategyRunner : IZapretRunner
     private static readonly TimeSpan StartupPollInterval = TimeSpan.FromMilliseconds(100);
     private static readonly byte[] Utf8Bom = [0xEF, 0xBB, 0xBF];
     private static readonly Regex BackgroundStartPattern = new(
-        "start\\s+(\"zapret:[^\"]*\")\\s+/min\\s+(\"%BIN%winws\\.exe\")",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        $"""^[ \t]*start[ \t]+("zapret:[^"\r\n]*")[ \t]+/(?:min|b)[ \t]+("%BIN%(?<exe>{string.Join("|", ZapretExecutable.Names.Select(Regex.Escape))})")""",
+        RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.Compiled);
 
     internal const string LaunchScriptFileName = "zapret-manager-run.cmd";
 
@@ -55,7 +55,7 @@ public sealed class BatStrategyRunner : IZapretRunner
         {
             return new ZapretRunResult(
                 ZapretRunStatus.AlreadyRunningNotOwned,
-                "Обнаружен внешний winws.exe. Закройте его через исходный launcher или вручную, затем повторите запуск. Менеджер не останавливает чужие процессы автоматически.");
+                "Обнаружен внешний процесс zapret. Закройте его через исходный launcher или вручную, затем повторите запуск. Менеджер не останавливает чужие процессы автоматически.");
         }
 
         var runtimeDirectory = Path.GetDirectoryName(strategy.FullPath);
@@ -64,13 +64,19 @@ public sealed class BatStrategyRunner : IZapretRunner
             return new ZapretRunResult(ZapretRunStatus.CommandFailed, "Не удалось определить папку runtime для выбранной стратегии.");
         }
 
-        var winwsPath = Path.Combine(runtimeDirectory, "bin", "winws.exe");
-        if (!File.Exists(winwsPath))
+        var launchScript = BuildLaunchScript(strategy.FullPath, out var executableName);
+        var winwsPath = executableName is null
+            ? ZapretExecutable.FindInRuntime(runtimeDirectory)
+            : ZapretExecutable.GetRuntimePath(runtimeDirectory, executableName);
+        if (winwsPath is null || !File.Exists(winwsPath))
         {
-            return new ZapretRunResult(ZapretRunStatus.CommandFailed, "Не найден runtime\\bin\\winws.exe.");
+            return new ZapretRunResult(
+                ZapretRunStatus.CommandFailed,
+                "В папке runtime\\bin не найден исполняемый файл стратегии: " +
+                (executableName ?? string.Join(" или ", ZapretExecutable.Names)) + ".");
         }
 
-        WriteLaunchScript(runtimeDirectory, strategy.FullPath);
+        File.WriteAllText(Path.Combine(runtimeDirectory, LaunchScriptFileName), launchScript, Encoding.Latin1);
 
         var baseline = _processSupervisor.CaptureLaunchBaseline();
         var result = _commandRunner.StartDetached("cmd.exe", "/d /c " + LaunchScriptFileName, runtimeDirectory);
@@ -127,26 +133,24 @@ public sealed class BatStrategyRunner : IZapretRunner
         }
         while (stopwatch.Elapsed < _startupTimeout);
 
-        errorMessage = "Не удалось подтвердить запуск winws.exe за отведённое время. " + errorMessage;
+        errorMessage = "Не удалось подтвердить запуск zapret за отведённое время. " + errorMessage;
         return false;
     }
 
     /// <summary>
-    /// Пишет копию стратегии, где winws.exe запускается в фоне (/b) вместо свёрнутого окна (/min).
-    /// Файл лежит рядом со стратегией, потому что она опирается на %~dp0.
+    /// Готовит копию стратегии, где zapret запускается в фоне (/b) вместо свёрнутого окна (/min).
+    /// Копию нужно сохранить рядом со стратегией, потому что она использует %~dp0.
     /// Байты исходника сохраняются как есть (Latin1 — побайтовое преобразование): bat может быть
     /// в UTF-8 или OEM-кодировке, и перекодирование испортило бы кириллицу; UTF-8 BOM отбрасывается,
     /// иначе cmd не распознает первую строку.
     /// </summary>
-    internal static void WriteLaunchScript(string runtimeDirectory, string strategyPath)
+    internal static string BuildLaunchScript(string strategyPath, out string? executableName)
     {
         var bytes = File.ReadAllBytes(strategyPath);
         var offset = bytes.AsSpan().StartsWith(Utf8Bom) ? Utf8Bom.Length : 0;
         var content = Encoding.Latin1.GetString(bytes, offset, bytes.Length - offset);
-        var background = BackgroundStartPattern.Replace(content, "start $1 /b $2");
-        File.WriteAllText(
-            Path.Combine(runtimeDirectory, LaunchScriptFileName),
-            "@set NO_UPDATE_CHECK=1\r\n" + background,
-            Encoding.Latin1);
+        var start = BackgroundStartPattern.Match(content);
+        executableName = start.Success ? start.Groups["exe"].Value : null;
+        return "@set NO_UPDATE_CHECK=1\r\n" + BackgroundStartPattern.Replace(content, "start $1 /b $2");
     }
 }
