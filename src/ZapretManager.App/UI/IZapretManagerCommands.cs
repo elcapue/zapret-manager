@@ -38,6 +38,10 @@ public interface IZapretManagerCommands
 
     void OpenSettings();
 
+    void SetCheckForUpdatesOnStartup(bool enabled);
+
+    bool SetStartWithWindows(bool enabled);
+
     void ShowMainWindow();
 
     void ExitApplication();

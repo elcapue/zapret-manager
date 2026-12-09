@@ -34,9 +34,9 @@ public sealed class MainFormTests
     {
         using var form = CreateForm(ZapretState.Stopped);
 
-        var logo = form.Controls.OfType<AppLogoTile>().Single(tile => tile.Name == "AppLogo");
-        var title = form.Controls.OfType<Label>().Single(label => label.Name == "AppTitleLabel");
-        var settings = form.Controls.OfType<Button>().Single(button => button.Name == "SettingsButton");
+        var logo = GetAllControls(form).OfType<AppLogoTile>().Single(tile => tile.Name == "AppLogo");
+        var title = GetAllControls(form).OfType<Label>().Single(label => label.Name == "AppTitleLabel");
+        var settings = GetAllControls(form).OfType<Button>().Single(button => button.Name == "SettingsButton");
 
         Assert.Equal("Zapret Manager", title.Text);
         Assert.Equal(settings.Size, logo.Size);
@@ -84,8 +84,8 @@ public sealed class MainFormTests
             RuntimeVersionTextProvider = () => "Flowseal 1.10.3"
         });
 
-        var version = form.Controls.OfType<Label>().Single(label => label.Name == "RuntimeVersionLabel");
-        var title = form.Controls.OfType<Label>().Single(label => label.Name == "AppTitleLabel");
+        var version = GetAllControls(form).OfType<Label>().Single(label => label.Name == "RuntimeVersionLabel");
+        var title = GetAllControls(form).OfType<Label>().Single(label => label.Name == "AppTitleLabel");
         var power = GetAllControls(form).OfType<PowerStatusButton>().Single();
 
         Assert.Equal("Flowseal 1.10.3", version.Text);
@@ -100,7 +100,7 @@ public sealed class MainFormTests
         var commands = new FakeZapretManagerCommands();
         using var form = new MainForm(commands);
 
-        var clear = form.Controls.OfType<Button>().Single(button => button.Name == "ClearDiscordCacheButton");
+        var clear = GetAllControls(form).OfType<Button>().Single(button => button.Name == "ClearDiscordCacheButton");
         var strategySection = GetAllControls(form).OfType<Panel>().Single(panel => panel.Name == "StrategySection");
         // PerformClick у непоказанной формы не срабатывает (кнопка не CanSelect).
         typeof(Control)

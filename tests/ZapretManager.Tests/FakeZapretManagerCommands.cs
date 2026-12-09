@@ -17,6 +17,8 @@ internal sealed class FakeZapretManagerCommands : IZapretManagerCommands
     public Func<string> RuntimeVersionTextProvider { get; set; } = () => string.Empty;
 
     public Action<StrategyInfo>? StrategySelectedHook { get; set; }
+    public Action? OpenSettingsHook { get; set; }
+    public Func<bool, bool> SetStartWithWindowsHook { get; set; } = _ => true;
 
     public List<string> Calls { get; } = [];
 
@@ -52,7 +54,19 @@ internal sealed class FakeZapretManagerCommands : IZapretManagerCommands
 
     public void ClearDiscordCache() => Calls.Add("ClearDiscordCache");
 
-    public void OpenSettings() => Calls.Add("OpenSettings");
+    public void OpenSettings()
+    {
+        Calls.Add("OpenSettings");
+        OpenSettingsHook?.Invoke();
+    }
+
+    public void SetCheckForUpdatesOnStartup(bool enabled) => Calls.Add($"SetCheckForUpdatesOnStartup:{enabled}");
+
+    public bool SetStartWithWindows(bool enabled)
+    {
+        Calls.Add($"SetStartWithWindows:{enabled}");
+        return SetStartWithWindowsHook(enabled);
+    }
 
     public void ShowMainWindow() => Calls.Add("ShowMainWindow");
 

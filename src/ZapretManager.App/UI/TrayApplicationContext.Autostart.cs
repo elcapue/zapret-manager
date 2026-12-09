@@ -11,10 +11,15 @@ public sealed partial class TrayApplicationContext
             return;
         }
 
+        ShowWindow();
+        RefreshUi();
+    }
+
+    private void ShowWindow()
+    {
         _mainForm.Show();
         _mainForm.WindowState = FormWindowState.Normal;
         _mainForm.Activate();
-        RefreshUi();
     }
 
     private bool EnsureRuntimeAvailableForInteractiveUse()

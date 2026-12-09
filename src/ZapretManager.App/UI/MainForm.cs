@@ -4,7 +4,7 @@ using ZapretManager.App.Services;
 
 namespace ZapretManager.App.UI;
 
-public sealed class MainForm : Form
+public sealed partial class MainForm : Form
 {
     internal const int UptimeRefreshIntervalMilliseconds = 1_000;
     private const int WindowWidth = 490;
@@ -104,6 +104,11 @@ public sealed class MainForm : Form
         settingsButton.Name = "SettingsButton";
         settingsButton.AccessibleName = "Настройки";
         settingsButton.AccessibleDescription = "Открыть настройки менеджера.";
+
+        var speedTestButton = CreateIconButton(UiIconKind.SpeedTest,
+            checkUpdatesButton.Left - HeaderControlSize - HeaderGap, HeaderTop, ShowSpeedTestPage, "Проверка скорости");
+        speedTestButton.Name = "SpeedTestButton";
+        speedTestButton.AccessibleName = "Проверка скорости интернета";
 
         var controlGroup = new ThemedSectionPanel
         {
@@ -266,14 +271,17 @@ public sealed class MainForm : Form
         clearDiscordCacheButton.AccessibleDescription = "Закрыть Discord, очистить кеш и снова запустить клиент.";
         _toolTip.SetToolTip(clearDiscordCacheButton, clearDiscordCacheButton.AccessibleDescription);
 
-        Controls.Add(logoTile);
-        Controls.Add(titleLabel);
-        Controls.Add(_runtimeVersionLabel);
-        Controls.Add(checkUpdatesButton);
-        Controls.Add(settingsButton);
-        Controls.Add(controlGroup);
-        Controls.Add(strategyGroup);
-        Controls.Add(clearDiscordCacheButton);
+        _settingsButton = settingsButton;
+        _speedTestButton = speedTestButton;
+        _homePage.Controls.AddRange([
+            logoTile, titleLabel, _runtimeVersionLabel, speedTestButton, checkUpdatesButton, settingsButton,
+            controlGroup, strategyGroup, clearDiscordCacheButton
+        ]);
+        _settingsContent = new SettingsPage(commands);
+        (_settingsPage, _settingsBack) = CreateSubpage("Settings", "Настройки", _settingsContent, 152);
+        (_speedTestPage, _speedTestBack) = CreateSubpage("SpeedTest", "Проверка скорости", new SpeedTestPage(), 195);
+        _activePage = _homePage;
+        Controls.AddRange([_homePage, _settingsPage, _speedTestPage]);
 
         RefreshState();
         _uptimeRefreshTimer.Tick += (_, _) =>

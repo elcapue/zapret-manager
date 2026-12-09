@@ -344,25 +344,23 @@ public sealed partial class TrayApplicationContext : ApplicationContext, IZapret
 
     public void OpenSettings()
     {
-        using var form = new SettingsForm(_config, SetCheckForUpdatesOnStartup, SetStartWithWindows);
-        if (_mainForm.Visible)
+        if (_exitInProgress)
         {
-            form.ShowDialog(_mainForm);
             return;
         }
 
-        form.StartPosition = FormStartPosition.CenterScreen;
-        form.ShowDialog();
+        _mainForm.ShowSettings(_config.CheckForUpdatesOnStartup, _config.StartWithWindows);
+        ShowWindow();
     }
 
-    private void SetCheckForUpdatesOnStartup(bool enabled)
+    public void SetCheckForUpdatesOnStartup(bool enabled)
     {
         _config.CheckForUpdatesOnStartup = enabled;
         _configService.Save(_config);
         _logger.Info("Setting changed: CheckForUpdatesOnStartup=" + enabled);
     }
 
-    private bool SetStartWithWindows(bool enabled)
+    public bool SetStartWithWindows(bool enabled)
     {
         var autostartResult = _autostartService.SetEnabled(enabled);
         if (!autostartResult.IsSuccess)

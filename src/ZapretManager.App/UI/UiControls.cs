@@ -162,7 +162,9 @@ public class ThemedButton : Button
 internal enum UiIconKind
 {
     Update,
-    Settings
+    Settings,
+    Back,
+    SpeedTest
 }
 
 internal sealed class ThemedIconButton : ThemedButton
@@ -180,15 +182,28 @@ internal sealed class ThemedIconButton : ThemedButton
             LineJoin = LineJoin.Round
         };
 
-        if (IconKind == UiIconKind.Update)
+        switch (IconKind)
         {
-            DrawUpdateIcon(graphics, pen, center);
-            return;
+            case UiIconKind.Update:
+                DrawUpdateIcon(graphics, pen, center);
+                break;
+            case UiIconKind.Settings:
+                DrawSlider(graphics, pen, center.X, center.Y - 6F, knobOffset: -3F);
+                DrawSlider(graphics, pen, center.X, center.Y, knobOffset: 3F);
+                DrawSlider(graphics, pen, center.X, center.Y + 6F, knobOffset: -1F);
+                break;
+            case UiIconKind.Back:
+                graphics.DrawLine(pen, center.X - 7F, center.Y, center.X + 7F, center.Y);
+                graphics.DrawLines(pen, [
+                    new PointF(center.X - 1F, center.Y - 6F), new PointF(center.X - 7F, center.Y),
+                    new PointF(center.X - 1F, center.Y + 6F)
+                ]);
+                break;
+            case UiIconKind.SpeedTest:
+                graphics.DrawArc(pen, center.X - 8F, center.Y - 7F, 16F, 16F, 147F, 246F);
+                graphics.DrawLine(pen, center.X, center.Y + 2F, center.X + 4F, center.Y - 3F);
+                break;
         }
-
-        DrawSlider(graphics, pen, center.X, center.Y - 6F, knobOffset: -3F);
-        DrawSlider(graphics, pen, center.X, center.Y, knobOffset: 3F);
-        DrawSlider(graphics, pen, center.X, center.Y + 6F, knobOffset: -1F);
     }
 
     private static void DrawUpdateIcon(Graphics graphics, Pen pen, PointF center)
