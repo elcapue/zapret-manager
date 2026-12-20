@@ -6,6 +6,138 @@ namespace ZapretManager.Tests;
 
 public sealed class MainFormNavigationTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReopeningRestoresThemeAndMotionBeforeShowingTheWindow(bool animate)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"zapret-appearance-{Guid.NewGuid():N}.json");
+        var commands = new FakeZapretManagerCommands();
+        try
+        {
+            using (var form = new MainForm(commands, path))
+            {
+                Assert.False(UiTheme.IsAscii);
+                Assert.False(File.Exists(path));
+                form.ShowSettings(false, false);
+                Click(Get<Button>(form, "AsciiThemeButton"));
+                Get<CheckBox>(form, "AsciiAnimationCheckBox").Checked = animate;
+                Assert.Equal(animate, AppearanceSettings.Load(path).AnimateAscii);
+            }
+
+            using (var restored = new MainForm(commands, path))
+            {
+                Assert.True(UiTheme.IsAscii);
+                Assert.Equal(animate, Get<PowerStatusButton>(restored, "PowerButton").AnimateArt);
+                restored.ShowSettings(false, false);
+                Assert.Equal(animate, Get<CheckBox>(restored, "AsciiAnimationCheckBox").Checked);
+                Click(Get<Button>(restored, "StandardThemeButton"));
+            }
+
+            using var standard = new MainForm(commands, path);
+            Assert.False(UiTheme.IsAscii);
+            Assert.False(Get<PowerStatusButton>(standard, "PowerButton").AnimateArt);
+            Assert.Equal(animate, Get<CheckBox>(standard, "AsciiAnimationCheckBox").Checked);
+            Assert.Empty(commands.Calls);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void DamagedAppearanceFileFallsBackToStandardAndCanBeReplaced()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, "{");
+            using var form = new MainForm(new FakeZapretManagerCommands(), path);
+            Assert.False(UiTheme.IsAscii);
+            Assert.Equal("{", File.ReadAllText(path));
+            form.ShowSettings(false, false);
+            Click(Get<Button>(form, "AsciiThemeButton"));
+            Assert.True(AppearanceSettings.Load(path).UseAscii);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void SelectingTheSameThemeRetriesAFailedSave()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            using var form = new MainForm(new FakeZapretManagerCommands(), path);
+            form.ShowSettings(false, false);
+            var ascii = Get<Button>(form, "AsciiThemeButton");
+            var error = Get<Label>(form, "AppearanceSaveError");
+            using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                Click(ascii);
+                Assert.True(UiTheme.IsAscii);
+                Assert.True(IsLocallyVisible(error));
+            }
+
+            Click(ascii);
+            Assert.False(IsLocallyVisible(error));
+            Assert.True(AppearanceSettings.Load(path).UseAscii);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void AsciiThemeCanStopMotionAndRestoreTheStandardWindowWithoutApplyingSettings()
+    {
+        var commands = new FakeZapretManagerCommands();
+        using var form = new MainForm(commands);
+        commands.OpenSettingsHook = () => form.ShowSettings(checkUpdates: true, startWithWindows: false);
+        var originalSize = form.ClientSize;
+        var originalFont = form.Font;
+        var originalColor = form.BackColor;
+        var motion = Get<CheckBox>(form, "AsciiAnimationCheckBox");
+        var power = Get<PowerStatusButton>(form, "PowerButton");
+        var standard = Get<ThemedButton>(form, "StandardThemeButton");
+        var ascii = Get<ThemedButton>(form, "AsciiThemeButton");
+
+        Assert.False(UiTheme.IsAscii);
+        Assert.False(motion.Enabled);
+        Click(Get<Button>(form, "SettingsButton"));
+        Click(ascii);
+        Assert.Equal(UiButtonKind.Primary, ascii.Kind);
+        Assert.NotEqual(originalColor, form.BackColor);
+        Assert.Equal(UiTheme.GetMonoFont(10F).Name, form.Font.Name);
+        Assert.True(motion.Enabled);
+        motion.Checked = true;
+        Assert.True(power.AnimateArt);
+        motion.Checked = false;
+        form.ShowHomePage();
+        form.RefreshState();
+        Assert.False(power.AnimateArt);
+        Assert.True(UiTheme.IsAscii);
+        Assert.True(Get<Panel>(form, "ControlSection").ClientRectangle.Contains(power.Bounds));
+
+        Click(Get<Button>(form, "SettingsButton"));
+        Click(standard);
+        Assert.Equal(UiButtonKind.Primary, standard.Kind);
+        Assert.False(motion.Enabled);
+        Assert.False(UiTheme.IsAscii);
+        Assert.Equal(originalSize, form.ClientSize);
+        Assert.Equal(originalColor, form.BackColor);
+        Assert.Equal(originalFont, form.Font);
+        Click(ascii);
+        Assert.False(motion.Checked);
+        Assert.False(power.AnimateArt);
+        Assert.Equal(["OpenSettings", "OpenSettings"], commands.Calls);
+    }
+
     [Fact]
     public void UpdateProgressStaysVisibleAcrossPagesAndRestoresHomeActions()
     {

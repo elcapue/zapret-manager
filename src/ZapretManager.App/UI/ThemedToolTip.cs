@@ -22,8 +22,8 @@ internal sealed class ThemedToolTip : IDisposable
         AutoPopDelay = 30_000
     };
 
-    private readonly Font _titleFont = new("Segoe UI Semibold", 9F, FontStyle.Regular, GraphicsUnit.Point);
-    private readonly Font _bodyFont = new("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
+    private static Font TitleFont => UiTheme.GetFont(9F, FontStyle.Regular, "Segoe UI Semibold");
+    private static Font BodyFont => UiTheme.GetFont(9F);
     private string _shownText = string.Empty;
 
     public ThemedToolTip()
@@ -52,8 +52,6 @@ internal sealed class ThemedToolTip : IDisposable
     public void Dispose()
     {
         _toolTip.Dispose();
-        _titleFont.Dispose();
-        _bodyFont.Dispose();
     }
 
     internal Size Measure(string text)
@@ -80,7 +78,7 @@ internal sealed class ThemedToolTip : IDisposable
             e.Graphics.DrawRectangle(border, 0, 0, e.Bounds.Width - 1, e.Bounds.Height - 1);
         }
 
-        var layout = Layout(e.ToolTipText);
+        var layout = Layout(e.ToolTipText ?? string.Empty);
         foreach (var block in layout.Blocks)
         {
             var bounds = new Rectangle(Padding, Padding + block.Top, layout.Width, block.Height);
@@ -88,20 +86,20 @@ internal sealed class ThemedToolTip : IDisposable
             switch (block.Kind)
             {
                 case BlockKind.Title:
-                    TextRenderer.DrawText(e.Graphics, block.Text, _titleFont, bounds, UiTheme.Text, flags | TextFormatFlags.WordBreak);
+                    TextRenderer.DrawText(e.Graphics, block.Text, TitleFont, bounds, UiTheme.Text, flags | TextFormatFlags.WordBreak);
                     break;
                 case BlockKind.Row:
-                    TextRenderer.DrawText(e.Graphics, block.Text, _bodyFont, bounds, UiTheme.MutedText, flags);
+                    TextRenderer.DrawText(e.Graphics, block.Text, BodyFont, bounds, UiTheme.MutedText, flags);
                     TextRenderer.DrawText(
                         e.Graphics,
                         block.Value,
-                        _bodyFont,
+                        BodyFont,
                         bounds with { X = Padding + layout.ValueColumn, Width = layout.Width - layout.ValueColumn },
                         UiTheme.Text,
                         flags);
                     break;
                 default:
-                    TextRenderer.DrawText(e.Graphics, block.Text, _bodyFont, bounds, UiTheme.Text, flags | TextFormatFlags.WordBreak);
+                    TextRenderer.DrawText(e.Graphics, block.Text, BodyFont, bounds, UiTheme.Text, flags | TextFormatFlags.WordBreak);
                     break;
             }
         }
@@ -112,14 +110,14 @@ internal sealed class ThemedToolTip : IDisposable
         var lines = text.Replace("\r\n", "\n").Split('\n');
         var hasTitle = lines.Length > 1;
         var rows = lines.Where(line => line.Contains('\t')).Select(line => line.Split('\t', 2)).ToArray();
-        var labelWidth = rows.Length == 0 ? 0 : rows.Max(row => TextRenderer.MeasureText(row[0], _bodyFont).Width);
-        var valueWidth = rows.Length == 0 ? 0 : rows.Max(row => TextRenderer.MeasureText(row[1], _bodyFont).Width);
+        var labelWidth = rows.Length == 0 ? 0 : rows.Max(row => TextRenderer.MeasureText(row[0], BodyFont).Width);
+        var valueWidth = rows.Length == 0 ? 0 : rows.Max(row => TextRenderer.MeasureText(row[1], BodyFont).Width);
         var valueColumn = labelWidth == 0 ? 0 : labelWidth + ColumnGap;
 
         var width = Math.Max(valueColumn + valueWidth, 0);
         foreach (var line in lines.Where(line => !line.Contains('\t') && line.Length > 0))
         {
-            var font = hasTitle && line == lines[0] ? _titleFont : _bodyFont;
+            var font = hasTitle && line == lines[0] ? TitleFont : BodyFont;
             width = Math.Max(width, Math.Min(MaximumTextWidth, TextRenderer.MeasureText(line, font).Width));
         }
 
@@ -137,14 +135,14 @@ internal sealed class ThemedToolTip : IDisposable
             if (line.Contains('\t'))
             {
                 var parts = line.Split('\t', 2);
-                var rowHeight = TextRenderer.MeasureText(parts[0], _bodyFont).Height;
+                var rowHeight = TextRenderer.MeasureText(parts[0], BodyFont).Height;
                 blocks.Add(new TooltipBlock(BlockKind.Row, parts[0], parts[1], top, rowHeight));
                 top += rowHeight;
                 continue;
             }
 
             var isTitle = hasTitle && index == 0;
-            var font = isTitle ? _titleFont : _bodyFont;
+            var font = isTitle ? TitleFont : BodyFont;
             var height = TextRenderer.MeasureText(
                 line,
                 font,

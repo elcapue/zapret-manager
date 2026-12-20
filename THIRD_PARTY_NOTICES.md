@@ -9,11 +9,42 @@ The Zapret Manager source code and branding in this repository are licensed sepa
 The self-contained release executable contains:
 
 - Zapret Manager code and original branding from this repository;
+- a C# adaptation of Spinning Torus by ASCII Magic;
 - Microsoft .NET runtime components required to run the application.
 
 The build is a single `.exe` without accompanying files. License texts for the bundled components are listed in this file and linked below.
 
 The executable does **not** contain the Flowseal ZIP, zapret binaries or scripts, strategy files, or WinDivert binaries. Runtime is downloaded separately and directly from the official Flowseal GitHub Release during installation.
+
+## ASCII Magic
+
+The ASCII theme adapts [Spinning Torus](https://github.com/kailashsr38/ascii-magic-art/blob/main/pieces/spinning-torus.js)
+and the character ramp from [kit.js](https://github.com/kailashsr38/ascii-magic-art/blob/main/lib/kit.js).
+The [NOTICE](https://github.com/kailashsr38/ascii-magic-art/blob/main/NOTICE) exceptions concern two unused scenes.
+
+```text
+MIT License
+
+Copyright (c) 2026 ASCII Magic (ascii-magic.com)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## Microsoft .NET
 

@@ -20,20 +20,26 @@ public static class UiTheme
     public const int DialogButtonHeight = 34;
     public const int DialogButtonGap = 10;
 
-    public static readonly Color WindowBack = Color.FromArgb(15, 17, 23);
-    public static readonly Color Surface = Color.FromArgb(22, 25, 34);
-    public static readonly Color SurfaceRaised = Color.FromArgb(30, 34, 45);
-    public static readonly Color SurfaceHovered = Color.FromArgb(40, 45, 59);
-    public static readonly Color SurfacePressed = Color.FromArgb(19, 22, 30);
-    public static readonly Color Border = Color.FromArgb(52, 59, 74);
-    public static readonly Color BorderHovered = Color.FromArgb(83, 94, 117);
-    public static readonly Color Text = Color.FromArgb(239, 242, 249);
-    public static readonly Color MutedText = Color.FromArgb(166, 176, 195);
-    public static readonly Color DisabledText = Color.FromArgb(124, 133, 152);
+    // У менеджера один UI-поток. Текущая палитра доступна всем его окнам.
+    [field: ThreadStatic]
+    internal static bool IsAscii { get; set; }
+
+    public static Color WindowBack => IsAscii ? Color.FromArgb(7, 11, 12) : Color.FromArgb(15, 17, 23);
+    public static Color Surface => IsAscii ? Color.FromArgb(12, 19, 20) : Color.FromArgb(22, 25, 34);
+    public static Color SurfaceRaised => IsAscii ? Color.FromArgb(18, 30, 30) : Color.FromArgb(30, 34, 45);
+    public static Color SurfaceHovered => IsAscii ? Color.FromArgb(28, 51, 46) : Color.FromArgb(40, 45, 59);
+    public static Color SurfacePressed => IsAscii ? Color.FromArgb(9, 25, 22) : Color.FromArgb(19, 22, 30);
+    public static Color Border => IsAscii ? Color.FromArgb(63, 90, 84) : Color.FromArgb(52, 59, 74);
+    public static Color BorderHovered => IsAscii ? Accent : Color.FromArgb(83, 94, 117);
+    public static Color Text => IsAscii ? Color.FromArgb(235, 250, 245) : Color.FromArgb(239, 242, 249);
+    private static readonly Color StandardMutedText = Color.FromArgb(166, 176, 195);
+    public static Color MutedText => IsAscii ? Color.FromArgb(166, 190, 185) : StandardMutedText;
+    internal static Color TerminalText(Color original) => original == StandardMutedText ? MutedText : Text;
+    public static Color DisabledText => IsAscii ? Color.FromArgb(136, 158, 155) : Color.FromArgb(124, 133, 152);
     public static readonly Color ScrollTrack = Color.FromArgb(31, 31, 31);
     public static readonly Color ScrollThumb = Color.FromArgb(95, 95, 95);
-    public static readonly Color Accent = Color.FromArgb(124, 231, 179);
-    public static readonly Color AccentBack = Color.FromArgb(25, 60, 53);
+    public static Color Accent => IsAscii ? Color.FromArgb(109, 255, 191) : Color.FromArgb(124, 231, 179);
+    public static Color AccentBack => IsAscii ? Color.FromArgb(15, 54, 43) : Color.FromArgb(25, 60, 53);
     public static readonly Color AccentPressed = Color.FromArgb(96, 199, 150);
     public static readonly Color Danger = Color.FromArgb(255, 70, 85);
     public static readonly Color DangerPressed = Color.FromArgb(217, 47, 61);
@@ -50,6 +56,11 @@ public static class UiTheme
 
     public static Font GetFont(float size, FontStyle style = FontStyle.Regular, string family = "Segoe UI")
     {
+        if (IsAscii)
+        {
+            return GetMonoFont(size, family == "Segoe UI Semibold" ? FontStyle.Bold : style);
+        }
+
         return FontCache.GetOrAdd((family, size, style), key => new Font(key.Family, key.Size, key.Style, GraphicsUnit.Point));
     }
 
@@ -73,12 +84,17 @@ public static class UiTheme
 
     public static void ApplyWindow(Form form)
     {
-        form.BackColor = WindowBack;
-        form.ForeColor = Text;
-        form.Font = GetFont(10F);
+        RefreshWindow(form);
         form.HandleCreated += (_, _) => ApplyDarkTitleBar(form);
         form.Activated += (_, _) => ApplyDarkTitleBar(form);
         form.Deactivate += (_, _) => ApplyDarkTitleBar(form);
+    }
+
+    internal static void RefreshWindow(Form form)
+    {
+        form.BackColor = WindowBack;
+        form.ForeColor = Text;
+        form.Font = GetFont(10F);
 
         if (form.IsHandleCreated)
         {
@@ -182,6 +198,13 @@ public static class UiTheme
             };
         }
 
+        if (IsAscii && kind == UiButtonKind.Primary)
+        {
+            return isPressed
+                ? (AccentPressed, AccentPressed, WindowBack)
+                : (isHovered ? SurfaceHovered : AccentBack, Accent, Accent);
+        }
+
         return kind switch
         {
             UiButtonKind.Primary when isPressed => (SurfacePressed, AccentPressed, Text),
@@ -219,6 +242,14 @@ public static class UiTheme
 
     public static void StyleMenu(ContextMenuStrip menu)
     {
+        if (IsAscii)
+        {
+            menu.Font = GetMonoFont(9F);
+        }
+        else
+        {
+            menu.ResetFont();
+        }
         menu.BackColor = Surface;
         menu.ForeColor = Text;
         menu.Renderer = new ToolStripProfessionalRenderer(new DarkMenuColorTable());

@@ -20,6 +20,12 @@ internal static class UiDrawing
             return path;
         }
 
+        if (UiTheme.IsAscii)
+        {
+            path.AddRectangle(bounds);
+            return path;
+        }
+
         var safeRadius = Math.Max(1F, Math.Min(radius, Math.Min(bounds.Width, bounds.Height) / 2F));
         var diameter = safeRadius * 2F;
 
@@ -252,6 +258,15 @@ internal sealed class AppLogoTile : Control
 
     protected override void OnPaint(PaintEventArgs e)
     {
+        if (UiTheme.IsAscii)
+        {
+            e.Graphics.Clear(UiTheme.Accent);
+            TextRenderer.DrawText(e.Graphics, ">_", UiTheme.GetMonoFont(15F, FontStyle.Bold),
+                ClientRectangle, UiTheme.WindowBack, TextFormatFlags.HorizontalCenter |
+                TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+            return;
+        }
+
         var (backColor, borderColor, _) = UiTheme.GetButtonColors(UiButtonKind.Ghost, enabled: true, isPressed: false, isHovered: false);
         e.Graphics.Clear(Parent?.BackColor ?? UiTheme.WindowBack);
         UiDrawing.DrawRoundedSurface(
@@ -306,7 +321,11 @@ internal sealed class ThemedSectionPanel : Panel
     public string Title
     {
         get => _titleLabel.Text;
-        set => _titleLabel.Text = UiTheme.ToEyebrowText(value);
+        set
+        {
+            _titleLabel.Text = (UiTheme.IsAscii ? "// " : "") + UiTheme.ToEyebrowText(value);
+            _titleLabel.ForeColor = UiTheme.IsAscii ? UiTheme.Accent : UiTheme.MutedText;
+        }
     }
 
     protected override void OnPaintBackground(PaintEventArgs e)

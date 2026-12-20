@@ -95,7 +95,7 @@ public sealed partial class TrayApplicationContext : ApplicationContext, IZapret
 
     private MainForm BuildMainForm()
     {
-        return new MainForm(this);
+        return new MainForm(this, Path.Combine(_runtimeLayout.BaseDirectory, "appearance.json"));
     }
 
     private void OnTrayMenuOpening(object? sender, CancelEventArgs args)

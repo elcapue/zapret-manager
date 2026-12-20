@@ -51,7 +51,11 @@ public sealed partial class MainForm : Form
     private bool _strategySelectionEnabled = true;
     private Stopwatch? _strategyElapsed;
 
-    public MainForm(IZapretManagerCommands commands)
+    public MainForm(IZapretManagerCommands commands) : this(commands, null)
+    {
+    }
+
+    internal MainForm(IZapretManagerCommands commands, string? appearancePath)
     {
         _commands = commands;
 
@@ -114,14 +118,14 @@ public sealed partial class MainForm : Form
         speedTestButton.Name = "SpeedTestButton";
         speedTestButton.AccessibleName = "Проверка скорости интернета";
 
-        var controlGroup = new ThemedSectionPanel
+        _controlGroup = new ThemedSectionPanel
         {
             Name = "ControlSection",
             Title = "Управление",
             Location = new Point(LayoutMargin, ControlSectionTop),
             Size = new Size(CardWidth, ControlSectionHeight)
         };
-        UiTheme.StyleSection(controlGroup);
+        UiTheme.StyleSection(_controlGroup);
 
         _powerButton = new PowerStatusButton
         {
@@ -129,6 +133,9 @@ public sealed partial class MainForm : Form
             Location = new Point(CardInset, 36),
             Size = new Size(ContentWidth, 78)
         };
+        Resize += (_, _) => _powerButton.UpdateAnimation();
+        VisibleChanged += (_, _) => _powerButton.UpdateAnimation();
+        _homePage.VisibleChanged += (_, _) => _powerButton.UpdateAnimation();
         _powerButton.Click += (_, _) =>
         {
             switch (_powerButton.StatusState)
@@ -156,17 +163,17 @@ public sealed partial class MainForm : Form
         _restartButton.AccessibleDescription = "Перезапустить управляемый процесс zapret с выбранной стратегией.";
         _toolTip.SetToolTip(_restartButton, _restartButton.AccessibleDescription);
 
-        controlGroup.Controls.Add(_powerButton);
-        controlGroup.Controls.Add(_restartButton);
+        _controlGroup.Controls.Add(_powerButton);
+        _controlGroup.Controls.Add(_restartButton);
 
-        var strategyGroup = new ThemedSectionPanel
+        _strategyGroup = new ThemedSectionPanel
         {
             Name = "StrategySection",
             Title = "Стратегия",
             Location = new Point(LayoutMargin, StrategySectionTop),
             Size = new Size(CardWidth, StrategySectionHeight)
         };
-        UiTheme.StyleSection(strategyGroup);
+        UiTheme.StyleSection(_strategyGroup);
 
         _strategyPicker = new StrategyPicker
         {
@@ -250,14 +257,8 @@ public sealed partial class MainForm : Form
             Visible = false
         };
 
-        strategyGroup.Controls.Add(_strategyPicker);
-        strategyGroup.Controls.Add(_autoSelectButton);
-        strategyGroup.Controls.Add(_cancelAutoSelectButton);
-        strategyGroup.Controls.Add(_strategyProgress);
-        strategyGroup.Controls.Add(_strategyElapsedLabel);
-        strategyGroup.Controls.Add(_strategyResultLabel);
-        strategyGroup.Controls.Add(_strategyTopLabel);
-        strategyGroup.Controls.Add(_strategyResultsList);
+        _strategyGroup.Controls.AddRange([_strategyPicker, _autoSelectButton, _cancelAutoSelectButton,
+            _strategyProgress, _strategyElapsedLabel, _strategyResultLabel, _strategyTopLabel, _strategyResultsList]);
 
         // Кеш Discord чаще всего мешает сразу после смены стратегии, поэтому действие подписано
         // и стоит под блоком стратегии, а не безымянной иконкой в шапке.
@@ -280,10 +281,10 @@ public sealed partial class MainForm : Form
         _speedTestButton = speedTestButton;
         _homePage.Controls.AddRange([
             logoTile, titleLabel, _runtimeVersionLabel, speedTestButton, checkUpdatesButton, settingsButton,
-            controlGroup, strategyGroup, clearDiscordCacheButton
+            _controlGroup, _strategyGroup, clearDiscordCacheButton
         ]);
         _settingsContent = new SettingsPage(commands);
-        (_settingsPage, _settingsBack) = CreateSubpage("Settings", "Настройки", _settingsContent, 152);
+        (_settingsPage, _settingsBack) = CreateSubpage("Settings", "Настройки", _settingsContent, SettingsHeight);
         (_speedTestPage, _speedTestBack) = CreateSubpage("SpeedTest", "Проверка скорости", new SpeedTestPage(), 215);
         _activePage = _homePage;
         Controls.AddRange([_homePage, _settingsPage, _speedTestPage]);
@@ -291,6 +292,7 @@ public sealed partial class MainForm : Form
         _updateProgress.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
         Controls.Add(_updateProgress);
         _updateProgress.BringToFront();
+        InitializeAppearance(appearancePath);
 
         RefreshState();
         _uptimeRefreshTimer.Tick += (_, _) =>
@@ -443,6 +445,7 @@ public sealed partial class MainForm : Form
     {
         if (disposing)
         {
+            UiTheme.IsAscii = false;
             _toolTip.Dispose();
             _strategyElapsedTimer.Dispose();
             _uptimeRefreshTimer.Dispose();

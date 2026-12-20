@@ -8,7 +8,7 @@ namespace ZapretManager.App.UI;
 /// подпись (время работы и стратегия) и тумблер справа. Кликабельна вся строка.
 /// Для внешнего zapret вместо тумблера — «Действия ›»: переключать чужой процесс менеджер не может.
 /// </summary>
-public sealed class PowerStatusButton : Button
+public sealed partial class PowerStatusButton : Button
 {
     private const int CornerRadius = 14;
     private const int IconDiameter = 46;
@@ -79,6 +79,11 @@ public sealed class PowerStatusButton : Button
     {
         e.Graphics.Clear(Parent?.BackColor ?? UiTheme.Surface);
         UiDrawing.ConfigureSurfaceGraphics(e.Graphics);
+        if (UiTheme.IsAscii)
+        {
+            DrawTerminal(e.Graphics);
+            return;
+        }
 
         var isRunning = _state == ZapretState.Running;
         var accentColor = GetAccentColor();

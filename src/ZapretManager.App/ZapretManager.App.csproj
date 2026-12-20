@@ -21,6 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="..\..\THIRD_PARTY_NOTICES.md" LogicalName="THIRD_PARTY_NOTICES.md" />
     <EmbeddedResource Include="..\..\assets\branding\zapret-manager.ico" LogicalName="ZapretManager.App.Assets.Branding.zapret-manager.ico" />
     <EmbeddedResource Include="..\..\assets\branding\zapret-manager-tray-32.png" LogicalName="ZapretManager.App.Assets.Branding.zapret-manager-tray-32.png" />
     <EmbeddedResource Include="..\..\assets\branding\zapret-manager-mark-128.png" LogicalName="ZapretManager.App.Assets.Branding.zapret-manager-mark-128.png" />

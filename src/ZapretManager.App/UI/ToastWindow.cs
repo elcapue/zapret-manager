@@ -26,8 +26,8 @@ public sealed class ToastWindow : Form
 
     private readonly string _message;
     private readonly Action? _onClick;
-    private readonly Font _titleFont = new("Segoe UI Semibold", 9F, FontStyle.Bold, GraphicsUnit.Point);
-    private readonly Font _messageFont = new("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
+    private readonly Font _titleFont = UiTheme.GetFont(9F, FontStyle.Bold, "Segoe UI Semibold");
+    private readonly Font _messageFont = UiTheme.GetFont(9F);
     private readonly Bitmap? _logo;
     private readonly System.Windows.Forms.Timer _lifetimeTimer = new() { Interval = VisibleMilliseconds };
     private readonly System.Windows.Forms.Timer _fadeTimer = new() { Interval = FadeStepMilliseconds };
@@ -235,8 +235,6 @@ public sealed class ToastWindow : Form
         {
             _lifetimeTimer.Dispose();
             _fadeTimer.Dispose();
-            _titleFont.Dispose();
-            _messageFont.Dispose();
             _logo?.Dispose();
         }
 
