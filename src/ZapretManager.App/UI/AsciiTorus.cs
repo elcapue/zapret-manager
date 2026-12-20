@@ -48,6 +48,12 @@ internal static class AsciiTorus
             }
         }
 
+        // Оставляем место для статуса даже при максимальном наклоне кольца.
+        for (int row = Rows / 2 - 1; row <= Rows / 2 + 1; row++)
+        {
+            cells.Slice(row * Columns + Columns / 2 - 3, 7).Fill(' ');
+        }
+
         using var font = new Font("Consolas", 9.09f, FontStyle.Regular, GraphicsUnit.Pixel);
         using var brush = new SolidBrush(ink);
         using var format = StringFormat.GenericTypographic;

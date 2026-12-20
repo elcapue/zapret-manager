@@ -52,6 +52,7 @@ public sealed partial class PowerStatusButton : Button
             }
 
             _state = value;
+            UpdateAnimation();
             UpdateAccessibility();
             Invalidate();
         }

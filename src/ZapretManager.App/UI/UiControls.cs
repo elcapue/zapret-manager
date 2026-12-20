@@ -258,15 +258,6 @@ internal sealed class AppLogoTile : Control
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        if (UiTheme.IsAscii)
-        {
-            e.Graphics.Clear(UiTheme.Accent);
-            TextRenderer.DrawText(e.Graphics, ">_", UiTheme.GetMonoFont(15F, FontStyle.Bold),
-                ClientRectangle, UiTheme.WindowBack, TextFormatFlags.HorizontalCenter |
-                TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
-            return;
-        }
-
         var (backColor, borderColor, _) = UiTheme.GetButtonColors(UiButtonKind.Ghost, enabled: true, isPressed: false, isHovered: false);
         e.Graphics.Clear(Parent?.BackColor ?? UiTheme.WindowBack);
         UiDrawing.DrawRoundedSurface(
@@ -276,10 +267,43 @@ internal sealed class AppLogoTile : Control
             backColor,
             borderColor);
 
-        if (_mark is not null)
+        if (UiTheme.IsAscii)
+        {
+            DrawAsciiMark(e.Graphics);
+        }
+        else if (_mark is not null)
         {
             e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
             e.Graphics.DrawImage(_mark, Rectangle.Inflate(ClientRectangle, -MarkInset, -MarkInset));
+        }
+    }
+
+    private void DrawAsciiMark(Graphics graphics)
+    {
+        // Контуры символов сохраняют толщину штрихов при повороте в маленькой плитке.
+        using var arrow = new GraphicsPath();
+        var family = UiTheme.GetMonoFont(10F, FontStyle.Bold).FontFamily;
+        using var format = StringFormat.GenericTypographic;
+        arrow.AddString("===>", family, (int)FontStyle.Bold, 64F, PointF.Empty, format);
+        var bounds = arrow.GetBounds();
+        var scale = Math.Min(Width, Height) / 38F;
+
+        // Направления, цвета и порядок наложения из zapret-manager-mark.png.
+        DrawArrow(5, 12, 26.5F, 29, Color.FromArgb(74, 216, 255));
+        DrawArrow(3.5F, 21.5F, -15, 32, Color.FromArgb(255, 216, 74));
+        DrawArrow(21, 34.5F, -108, 33, Color.FromArgb(124, 255, 74));
+        DrawArrow(23, 10.5F, 136, 27.5F, Color.FromArgb(255, 107, 90));
+
+        void DrawArrow(float x, float y, float angle, float length, Color color)
+        {
+            var state = graphics.Save();
+            graphics.TranslateTransform(x * scale, y * scale);
+            graphics.RotateTransform(angle);
+            graphics.ScaleTransform(length * scale / bounds.Width, 8.5F * scale / bounds.Height);
+            graphics.TranslateTransform(-bounds.Left, -bounds.Top - bounds.Height / 2);
+            using var brush = new SolidBrush(color);
+            graphics.FillPath(brush, arrow);
+            graphics.Restore(state);
         }
     }
 

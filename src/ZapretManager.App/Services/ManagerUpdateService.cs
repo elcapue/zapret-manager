@@ -29,8 +29,12 @@ public sealed class ManagerUpdateService
         _httpClient = httpClient;
     }
 
-    public static string CurrentVersion =>
-        typeof(ManagerUpdateService).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+    public static string CurrentVersion { get; } =
+        FormatVersion(typeof(ManagerUpdateService).Assembly.GetName().Version ?? new Version(0, 0, 0));
+
+    // У обычных выпусков тег из трёх чисел, у исправлений есть ещё и номер ревизии.
+    internal static string FormatVersion(Version version) =>
+        version.Revision == 0 ? version.ToString(3) : version.ToString();
 
     public async Task<ManagerUpdateCheck> CheckAsync(CancellationToken cancellationToken)
     {

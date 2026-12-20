@@ -67,6 +67,7 @@ internal static class InstallFlow
         }
 
         var info = FileVersionInfo.GetVersionInfo(paths.ExecutablePath);
-        return $"{info.FileMajorPart}.{info.FileMinorPart}.{info.FileBuildPart}";
+        return ManagerUpdateService.FormatVersion(new Version(
+            info.FileMajorPart, info.FileMinorPart, info.FileBuildPart, info.FilePrivatePart));
     }
 }

@@ -1,11 +1,53 @@
+using System.Drawing;
 using System.Reflection;
 using System.Windows.Forms;
+using ZapretManager.App.Core;
 using ZapretManager.App.UI;
 
 namespace ZapretManager.Tests;
 
 public sealed class MainFormNavigationTests
 {
+    [Fact]
+    public void AsciiLogoSurvivesRepaintAndRingChangesWithReportedStateInStaticMode()
+    {
+        var state = ZapretState.Stopped;
+        using var form = new MainForm(new FakeZapretManagerCommands { StateProvider = () => state });
+        form.ShowSettings(false, false);
+        Click(Get<Button>(form, "AsciiThemeButton"));
+        Get<CheckBox>(form, "AsciiAnimationCheckBox").Checked = false;
+        form.ShowHomePage();
+
+        var logo = Get<AppLogoTile>(form, "AppLogo");
+        using var mark = new Bitmap(logo.Width, logo.Height);
+        logo.DrawToBitmap(mark, logo.ClientRectangle);
+        logo.DrawToBitmap(mark, logo.ClientRectangle);
+        var colors = (from x in Enumerable.Range(0, mark.Width)
+                      from y in Enumerable.Range(0, mark.Height)
+                      select mark.GetPixel(x, y)).ToArray();
+        Assert.Contains(colors, c => c.R > 190 && c.G < 140 && c.B < 140);
+        Assert.Contains(colors, c => c.R > 190 && c.G > 150 && c.B < 140);
+        Assert.Contains(colors, c => c.G > 190 && c.R < 160 && c.B < 140);
+        Assert.Contains(colors, c => c.B > 190 && c.R < 140 && c.G > 150);
+
+        var power = Get<PowerStatusButton>(form, "PowerButton");
+        using var image = new Bitmap(power.Width, power.Height);
+        int[] RingPixels()
+        {
+            form.RefreshState();
+            power.DrawToBitmap(image, power.ClientRectangle);
+            return (from x in Enumerable.Range(image.Width - 150, 140)
+                    from y in Enumerable.Range(10, image.Height - 20)
+                    select image.GetPixel(x, y).ToArgb()).ToArray();
+        }
+
+        var stopped = RingPixels();
+        state = ZapretState.Running;
+        Assert.False(stopped.SequenceEqual(RingPixels()));
+        state = ZapretState.Stopped;
+        Assert.Equal(stopped, RingPixels());
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

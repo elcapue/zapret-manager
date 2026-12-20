@@ -8,6 +8,20 @@ namespace ZapretManager.Tests;
 public sealed class ManagerUpdateServiceTests
 {
     [Fact]
+    public void RevisionIsOfferedOnlyUntilItIsInstalled()
+    {
+        var release = Release("v0.1.8.1", Asset("ZapretManager-0.1.8.1-win-x64.exe"));
+        var previous = ManagerUpdateService.FormatVersion(new Version(0, 1, 8, 0));
+        var current = ManagerUpdateService.FormatVersion(new Version(0, 1, 8, 1));
+
+        Assert.Equal("0.1.8", previous);
+        Assert.Equal("0.1.8.1", current);
+        Assert.True(ManagerUpdateService.Evaluate(release, previous).IsAvailable);
+        Assert.True(ManagerUpdateReceipt.IsTargetVersion("0.1.8.1", current));
+        Assert.False(ManagerUpdateService.Evaluate(release, current).IsAvailable);
+    }
+
+    [Fact]
     public void Evaluate_WhenReleaseIsNewer_PicksWindowsExecutableAsset()
     {
         var exe = Asset("ZapretManager-0.2.0-win-x64.exe");

@@ -16,11 +16,6 @@ public sealed partial class PowerStatusButton
         set
         {
             _animateArt = value;
-            if (!value)
-            {
-                _artTime.Reset();
-            }
-
             UpdateAnimation();
             Invalidate();
         }
@@ -28,7 +23,14 @@ public sealed partial class PowerStatusButton
 
     internal void UpdateAnimation()
     {
-        if (!AnimateArt || !Visible || IsDisposed || FindForm()?.WindowState != FormWindowState.Normal)
+        if (!AnimateArt || _state != ZapretState.Running)
+        {
+            _artTimer?.Stop();
+            _artTime.Reset();
+            return;
+        }
+
+        if (!Visible || IsDisposed || FindForm()?.WindowState != FormWindowState.Normal)
         {
             _artTimer?.Stop();
             _artTime.Stop();
@@ -62,20 +64,23 @@ public sealed partial class PowerStatusButton
         var border = Focused && ShowFocusCues ? UiTheme.Text : _isHovered ? ink : UiTheme.Border;
         var background = _isPressed ? UiTheme.SurfacePressed : _isHovered ? UiTheme.SurfaceRaised : UiTheme.WindowBack;
         UiDrawing.DrawRoundedSurface(graphics, UiDrawing.GetInsetBounds(this), 0, background, border);
-        AsciiTorus.Draw(graphics, ArtBounds, ink, _artTime.Elapsed.TotalSeconds);
 
         const TextFormatFlags flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
             TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
-        var status = _state switch
+        var (indicator, ringColor, statusColor) = _state switch
         {
-            ZapretState.Running => UiTheme.Accent,
-            ZapretState.External => UiTheme.StatusExternal,
-            ZapretState.Stopped => UiTheme.Text,
-            _ => UiTheme.DisabledText
+            ZapretState.Running => ("ON", UiTheme.Accent, UiTheme.Accent),
+            ZapretState.Stopped => ("OFF", UiTheme.DisabledText, UiTheme.Text),
+            ZapretState.External => ("EXT", UiTheme.StatusExternal, UiTheme.StatusExternal),
+            _ => ("--", UiTheme.Border, UiTheme.DisabledText)
         };
+        AsciiTorus.Draw(graphics, ArtBounds, ringColor, _artTime.Elapsed.TotalSeconds);
+        TextRenderer.DrawText(graphics, indicator, UiTheme.GetMonoFont(8.5F, FontStyle.Bold),
+            ArtBounds, statusColor, flags | TextFormatFlags.HorizontalCenter);
+
         int width = ArtBounds.Left - Inset;
         TextRenderer.DrawText(graphics, _state.ToDisplayText(), UiTheme.GetMonoFont(17F, FontStyle.Bold),
-            new Rectangle(Inset, 12, width, 30), status, flags);
+            new Rectangle(Inset, 12, width, 30), statusColor, flags);
         TextRenderer.DrawText(graphics, DetailText, UiTheme.GetMonoFont(9F),
             new Rectangle(Inset, 44, width, 20), UiTheme.MutedText, flags);
 
