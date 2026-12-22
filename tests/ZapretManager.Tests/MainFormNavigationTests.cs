@@ -9,7 +9,7 @@ namespace ZapretManager.Tests;
 public sealed class MainFormNavigationTests
 {
     [Fact]
-    public void AsciiLogoSurvivesRepaintAndRingChangesWithReportedStateInStaticMode()
+    public void AsciiLogoStaysWhiteOnRepaintAndRingChangesWithReportedStateInStaticMode()
     {
         var state = ZapretState.Stopped;
         using var form = new MainForm(new FakeZapretManagerCommands { StateProvider = () => state });
@@ -25,10 +25,12 @@ public sealed class MainFormNavigationTests
         var colors = (from x in Enumerable.Range(0, mark.Width)
                       from y in Enumerable.Range(0, mark.Height)
                       select mark.GetPixel(x, y)).ToArray();
-        Assert.Contains(colors, c => c.R > 190 && c.G < 140 && c.B < 140);
-        Assert.Contains(colors, c => c.R > 190 && c.G > 150 && c.B < 140);
-        Assert.Contains(colors, c => c.G > 190 && c.R < 160 && c.B < 140);
-        Assert.Contains(colors, c => c.B > 190 && c.R < 140 && c.G > 150);
+        Assert.Contains(colors, c => c.ToArgb() == Color.White.ToArgb());
+        Assert.All(colors.Where(c => c.R > 140 || c.G > 140 || c.B > 140), c =>
+        {
+            Assert.InRange(Math.Abs(c.R - c.G), 0, 8);
+            Assert.InRange(Math.Abs(c.G - c.B), 0, 8);
+        });
 
         var power = Get<PowerStatusButton>(form, "PowerButton");
         using var image = new Bitmap(power.Width, power.Height);

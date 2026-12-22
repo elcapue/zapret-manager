@@ -1,4 +1,5 @@
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 
 namespace ZapretManager.App.UI;
 
@@ -267,44 +268,27 @@ internal sealed class AppLogoTile : Control
             backColor,
             borderColor);
 
-        if (UiTheme.IsAscii)
+        if (_mark is null)
         {
-            DrawAsciiMark(e.Graphics);
+            return;
         }
-        else if (_mark is not null)
+
+        var bounds = Rectangle.Inflate(ClientRectangle, -MarkInset, -MarkInset);
+        e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        if (!UiTheme.IsAscii)
         {
-            e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            e.Graphics.DrawImage(_mark, Rectangle.Inflate(ClientRectangle, -MarkInset, -MarkInset));
+            e.Graphics.DrawImage(_mark, bounds);
+            return;
         }
-    }
 
-    private void DrawAsciiMark(Graphics graphics)
-    {
-        // Контуры символов сохраняют толщину штрихов при повороте в маленькой плитке.
-        using var arrow = new GraphicsPath();
-        var family = UiTheme.GetMonoFont(10F, FontStyle.Bold).FontFamily;
-        using var format = StringFormat.GenericTypographic;
-        arrow.AddString("===>", family, (int)FontStyle.Bold, 64F, PointF.Empty, format);
-        var bounds = arrow.GetBounds();
-        var scale = Math.Min(Width, Height) / 38F;
-
-        // Направления, цвета и порядок наложения из zapret-manager-mark.png.
-        DrawArrow(5, 12, 26.5F, 29, Color.FromArgb(74, 216, 255));
-        DrawArrow(3.5F, 21.5F, -15, 32, Color.FromArgb(255, 216, 74));
-        DrawArrow(21, 34.5F, -108, 33, Color.FromArgb(124, 255, 74));
-        DrawArrow(23, 10.5F, 136, 27.5F, Color.FromArgb(255, 107, 90));
-
-        void DrawArrow(float x, float y, float angle, float length, Color color)
+        // Белые стрелки с исходной прозрачностью краёв.
+        using var white = new ImageAttributes();
+        white.SetColorMatrix(new ColorMatrix
         {
-            var state = graphics.Save();
-            graphics.TranslateTransform(x * scale, y * scale);
-            graphics.RotateTransform(angle);
-            graphics.ScaleTransform(length * scale / bounds.Width, 8.5F * scale / bounds.Height);
-            graphics.TranslateTransform(-bounds.Left, -bounds.Top - bounds.Height / 2);
-            using var brush = new SolidBrush(color);
-            graphics.FillPath(brush, arrow);
-            graphics.Restore(state);
-        }
+            Matrix00 = 0, Matrix11 = 0, Matrix22 = 0,
+            Matrix40 = 1, Matrix41 = 1, Matrix42 = 1
+        });
+        e.Graphics.DrawImage(_mark, bounds, 0, 0, _mark.Width, _mark.Height, GraphicsUnit.Pixel, white);
     }
 
     protected override void Dispose(bool disposing)
